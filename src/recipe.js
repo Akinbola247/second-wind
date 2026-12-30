@@ -73,3 +73,7 @@ export function normalise(input) {
   r.front = (Array.isArray(r.front) ? r.front : []).filter(Boolean).slice(0, 5).map((f) => { if (f.dir != null) { if (!DIR.test(f.dir) || !/^\/[\w./-]*$/.test(f.path || '')) throw new Error('front: an entry that serves files needs {"path":"/prefix","dir":"folder inside the project"}'); return { path: f.path, dir: f.dir }; } const p = Number(f.port); if (!(f.path === 'ws' || /^\/[\w./-]*$/.test(f.path || '')) || !Number.isInteger(p) || p < 1024 || p > 65535 || p === FRONT) throw new Error('front: each entry needs {"path":"/prefix" or "ws","port":number}, or {"path":"/prefix","dir":"folder"} to serve files'); return { path: f.path, port: p }; });
   return r;
 }
+export const FRONT = 8088;
+/** The port a browser should be sent to. */
+export const doorOf = (recipe) => (recipe.front?.length || recipe.home ? FRONT : Number(recipe.port));
+
