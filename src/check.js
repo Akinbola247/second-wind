@@ -56,3 +56,19 @@ export function gradeOf(steps) {
   return best;
 }
 
+const sub = (v, token) => (typeof v === 'string' ? v.replaceAll('{{token}}', token) : v);
+const holds = (page, s, token) => ('see' in s
+  // innerText leaves out what is sitting in an input box, so typing alone can never satisfy `see`.
+  ? page.evaluate((t) => (document.body?.innerText || '').includes(t), sub(s.see, token))
+  // Accepts an expression, or a function body that uses return.
+  : page.evaluate(async (c) => !!(await (/^\s*return\b|;\s*return\b/.test(c) ? new Function(c)() : (0, eval)(c))), sub(s.js, token)));
+const picture = async (page, css) => (await page.locator(css).first().screenshot({ timeout: 8000 })).toString('base64');
+
+/** What a person could use on the page, as selectors. Keeps the agent from guessing. */
+const outline = (page) => page.evaluate(() => {
+  const css = (e) => e.tagName.toLowerCase() + (e.id ? `#${e.id}` : e.getAttribute('name') ? `[name="${e.getAttribute('name')}"]` : typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/)[0] : '');
+  const all = [...document.querySelectorAll('input,textarea,select,button,a[href],canvas,[contenteditable=true]')].filter((e) => e.type !== 'hidden' && e.getClientRects().length);
+  const line = (e) => [css(e), e.type && e.tagName === 'INPUT' ? `type=${e.type}` : '', e.getAttribute('placeholder') || '', e.getAttribute('href') || '', (e.innerText || e.value || '').trim().slice(0, 40)].filter(Boolean).join(' ');
+  return { at: location.pathname + location.hash, usable: [...new Set(all.map(line))].slice(0, 40), canvas: !!document.querySelector('canvas'), text: (document.body?.innerText || '').replace(/\s+/g, ' ').slice(0, 500) };
+}).catch(() => null);
+
