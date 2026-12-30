@@ -175,3 +175,13 @@ function revived(j) {
   el('section', { class: 'dark docked' }, el('div', { class: 'wrap cta' }, el('h2', { class: 'mid' }, 'Got one of your own?'), el('a', { class: 'btn sun', href: '#' }, 'Revive a project'))), el('div', { class: 'dock' }, open(), copy())];
 }
 
+function notRevived(j) {
+  const name = short(j.repo.full), fine = j.status === 'alive', noList = /package\.json/.test(j.reason || ''), n = j.attempts || 0, log = j.lastLog || j.found?.log;
+  const help = [['If it\'s your repo', noList ? 'Add a package.json that lists the packages your code loads, push it, and try again.' : 'The full log shows where it stopped. Fix that in the repo, push it, and try again.'], ['If it isn\'t', 'Fork it, make the change in your fork, and paste the fork\'s address instead.'], ['What we can\'t fix', 'Projects that depend on an outside service that has shut down, and projects in languages other than JavaScript, Python, Ruby and PHP.']];
+  return [bar(), el('section', { class: 'wrap top' }, el('div', { class: 'col' }, el('p', { class: 'strong' }, el('a', { href: `https://github.com/${j.repo.full}` }, j.repo.full), j.codeDate ? `, last touched ${monthYear(j.codeDate)}` : ''), el('h1', {}, fine ? `${name} was never dead` : `We couldn't revive ${name}`),
+    el('p', { class: 'lede' }, fine ? 'The untouched code passes the same test on today\'s software, so there was nothing to repair.' : `${n > 1 ? `The agent tried ${count(n)} times. ${closest(j.story || []) ? `The closest it got: ${closest(j.story).replace(/^./, (c) => c.toLowerCase())}` : j.reason}` : token(j.reason || 'It stopped before it could be repaired.').replace(/\.?$/, '.')}`),
+    el('div', { class: 'row' }, !fine && el('button', { class: 'btn main', onclick: () => { ask = { ...ask, repo: `github.com/${j.repo.full}`, step: ask.code ? 'repo' : 'code' }; go(''); } }, 'Try again'), el('a', { class: `btn ${fine ? 'main' : ''}`, href: '#' }, 'Pick another project'))),
+  log ? el('pre', { class: 'err-box', tabindex: 0, style: 'padding:26px 28px;border-radius:14px' }, crashText(log).split('\n').slice(0, 7).join('\n')) : el('div')),
+  el('section', { class: 'white' }, el('div', { class: 'wrap band col', style: 'gap:28px' }, !fine && [el('h2', {}, 'What would help'), el('div', { class: 'three lined' }, help.map(([t, d]) => el('div', {}, el('h3', {}, t), el('p', {}, d))))], story(j), fullLog(j)))];
+}
+
