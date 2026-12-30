@@ -37,3 +37,24 @@ function projects() {
 const FIRST = ['BrowserQuest', 'openbadges-backpack', 'nodecellar', 'forum', 'mean', 'Node-Mayhem'];
 const rank = (j) => (j.live ? -1 : (FIRST.indexOf(j.repo.full.split('/')[1]) + 1 || 9));
 
+function askForm(again) {
+  const err = el('p', { class: 'err', role: 'alert' }), first = ask.step === 'repo';
+  const input = first ? el('input', { id: 'ask', name: 'repo', type: 'text', inputmode: 'url', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: 'github.com/you/old-project', value: ask.repo, required: true })
+    : el('input', { id: 'ask', name: 'code', type: 'password', autocomplete: 'off', required: true });
+  const button = el('button', { class: 'btn main' }, first ? 'Revive it' : 'Start the rescue');
+  const send = async (code) => {
+    button.disabled = true; button.textContent = 'Starting';
+    try { const { id } = await api('/api/jobs', { repo: ask.repo, code, pr: !!ask.pr }); ask = { repo: '', code, step: 'repo' }; watching.add(id); view = ''; state = await api('/api/state'); go(id); }
+    catch (e) { button.disabled = false; button.textContent = first ? 'Revive it' : 'Start the rescue'; err.textContent = e.message; if (/access code/.test(e.message)) { ask.code = ''; if (first) { ask.step = 'code'; again(); } } }
+  };
+  return el('form', { class: 'ask', onsubmit: (ev) => {
+    ev.preventDefault(); err.textContent = ''; const v = input.value.trim();
+    if (!first) return send(v);
+    if (!/^(https?:\/\/)?(www\.)?(github\.com\/)?[\w.-]+\/[\w.-]+/i.test(v)) { err.textContent = 'That doesn\'t look like a GitHub address. It should end in owner/project.'; input.focus(); return; }
+    ask.repo = v; if (ask.code) return send(ask.code);
+    ask.step = 'code'; again();
+  } }, el('label', { for: 'ask' }, first ? 'GitHub repo' : `Access code for ${ask.repo.replace(/^(https?:\/\/)?(www\.)?github\.com\//i, '')}`), el('div', { class: 'field' }, input, button), err,
+  first && state.canPr && el('label', { class: 'tick' }, el('input', { type: 'checkbox', checked: !!ask.pr, onchange: (e) => { ask.pr = e.target.checked; } }), el('span', {}, 'If it works, send the owner a pull request with the fix')),
+  !first && el('p', { class: 'small' }, 'New rescues need a code because each one runs unknown code on a real machine. ', el('button', { type: 'button', class: 'link', onclick: () => { ask.step = 'repo'; again(); } }, 'Change the repo')));
+}
+
