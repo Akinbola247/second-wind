@@ -96,3 +96,16 @@ export function pythonRuntime(r) {
   return [`echo "-- runtime: python ${v}"`, 'curl -fsSL https://github.com/mamba-org/micromamba-releases/releases/latest/download/micromamba-linux-64 -o "$ROOT/micromamba"; chmod +x "$ROOT/micromamba"',
     `"$ROOT/micromamba" create -y -q --no-rc -r "$ROOT/mamba" -p "$ROOT/py" --override-channels -c conda-forge ${[`python=${v}`, `pip${num(v) <= 308 ? '<20.3' : ''}`, `setuptools${old ? '<58' : '<70'}`, 'wheel', ...r.native].map(q).join(' ')} > "$ROOT/python.log" 2>&1 || { grep -vE "^ *$" "$ROOT/python.log" | tail -n 25; exit 1; }`];
 }
+/** Packages with ready-built copies are taken out of the lists, so pip does not try to compile them. */
+export function pythonPackages(r) {
+  const L = [], pip = `old python -m pip install -q --disable-pip-version-check --prefer-binary${r.before ? ' --index-url http://127.0.0.1:8099/simple/' : ''}`;
+  if (r.before) L.push('cat > "$ROOT/pypi-asof.mjs" <<\'ASOF\'', ASOF, 'ASOF', `node "$ROOT/pypi-asof.mjs" ${r.before} 8099 & ASOF_PID=$!; trap 'kill $ASOF_PID 2>/dev/null || true' EXIT`, 'for i in $(seq 1 40); do (exec 3<>/dev/tcp/127.0.0.1/8099) 2>/dev/null && break; sleep 0.25; done');
+  const names = [...r.native, ...r.drop].map((n) => n.split(/[<>=]/)[0]), also = { pillow: ['PIL', 'Pillow'], psycopg2: ['psycopg2-binary', 'psycopg2'], 'mysql-python': ['MySQL-python'], bcrypt: ['bcrypt'] };
+  const drop = [...new Set([...names.flatMap((n) => also[n] || [n]), 'argparse', 'wsgiref'])] /* the last two are part of Python itself, and PyPI no longer has some of their versions */.map((n) => n.replace(/[-_.]/g, '[-_.]')).join('|');
+  if (drop && r.requirements.length) L.push(`git ls-files '*requirements*.txt' '*requirements*.pip' '*requirements/*.txt' | xargs -r sed -i -E '/^(${drop})( *[=<>~!;#[].*)?$/Id'`);
+  // Lists written on Windows or with a private index still work.
+  for (const f of r.requirements) L.push(`${pip} -r ${q(f)} 2>&1 | tail -n 40`);
+  if (r.project) L.push(`${pip} -e . 2>&1 | tail -n 40`);
+  if (r.add.length) L.push(`${pip} ${r.add.map(q).join(' ')} 2>&1 | tail -n 40`);
+  return L;
+}
