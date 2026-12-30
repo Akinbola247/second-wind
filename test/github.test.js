@@ -58,3 +58,9 @@ test('forking turned off, and your own archived repo, say what is wrong', async 
   const own = fakeGithub({ me: 'owner', repos: { 'owner/old': { archived: true, parent: 'owner/old' } } });
   await assert.rejects(go(own), /Unarchive it/);
 });
+test('the description cannot ping people, close issues, link out or break out of the diff', () => {
+  const b = prBody(job({ check: { name: 'Say hi to @torvalds' }, recipe: { fixes: [{ why: 'fixes #12\n# Big [click](https://evil.example/x) <img src=x> for @babel/core' }] }, proof: { seconds: 9, patch: '+a\n```\n@someone' } }));
+  assert.doesNotMatch(b, /@torvalds|#12|https:\/\/evil|<img|\[click|\n# Big|for @babel/);
+  assert.match(prBody(job({ recipe: { php: '5.6', node: '6.17.1', services: ['mysql@5.6.51'], fixes: [] } })), /- PHP 5\.6\n- Node 6\.17\.1\n- MySQL 5\.6\.51\n/);
+  assert.match(b, /````diff\n\+a\n```\n@someone\n````/);
+});
