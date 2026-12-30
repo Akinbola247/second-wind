@@ -70,3 +70,19 @@ export function firstRuby(s, repoDate) {
   const start = rails ? `rm -f tmp/pids/server.pid; exec bundle exec ${modern ? 'rails server' : 'ruby script/server'} -b 0.0.0.0 -p ${port}` : direct ? `bundle exec ruby ${r.entry}${(r.locked.sinatra || (gemDay < '2010-03-23' ? '0.9' : '1')).startsWith('0') && !r.hasLock ? '' : ' -o 0.0.0.0'} -p ${port}` : `bundle exec rackup -o 0.0.0.0 -p ${port} config.ru`;
   return { recipe: { ruby, node, before: r.hasLock ? null : gemDay, manager: 'npm', native, drop, bare: !!r.bare, add: r.bare ? r.gems : [], services, databases: sql && word(rails ? !r.rakefile && db.database : db.database || r.link?.name) ? [db.database || r.link.name] : [], users: sql && word(db.username || (!rails && r.link?.user)) ? [db.username || r.link.user] : [], hosts: sql && db.host && !/^(localhost|[\d.]+)$/.test(db.host) && /^[a-z][\w-]*$/i.test(db.host) ? [db.host] : [], dir: r.root, fixes, env, start, port, home: true }, why };
 }
+const day = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+
+/** Gems that have been withdrawn since the lock file was written. The nearest later version takes their place. */
+export async function gemCheck(locked, { fetchImpl = fetch } = {}) {
+  const swaps = [], notes = [], num = (v) => v.split('.').map((x) => (/^\d+$/.test(x) ? Number(x) : -1)), cmp = (a, b) => { const x = num(a), y = num(b); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+  const names = Object.entries(locked).filter(([n]) => /^[\w.-]+$/.test(n));
+  for (let i = 0; i < names.length; i += 25) await Promise.all(names.slice(i, i + 25).map(async ([n, v]) => {
+    let text; try { const r = await fetchImpl(`https://index.rubygems.org/info/${n}`); if (!r.ok) return; text = await r.text(); } catch { return; }
+    const have = [...new Set(text.split('\n').map((l) => l.split(' ')[0].split('-')[0]).filter((x) => /^\d/.test(x)))];
+    if (!have.length || have.includes(v)) return;
+    const next = have.filter((x) => cmp(x, v) > 0 && !/[a-z]/i.test(x)).sort(cmp)[0];
+    if (next) { swaps.push([n, v, next]); notes.push(`${n} ${v} was withdrawn from RubyGems, so ${next} takes its place`); }
+  }));
+  return { swaps, notes };
+}
+
