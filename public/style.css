@@ -52,3 +52,16 @@ a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible,p
 .cut i svg{position:absolute;top:50%;left:50%;width:48px;height:48px;margin:-24px 0 0 -24px;padding:12px;border-radius:50%;background:var(--alive)}
 .cut input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
 .titled{display:flex;flex-wrap:wrap;gap:12px 48px;align-items:end;justify-content:space-between}.titled h2{max-width:15em}.titled p{max-width:25em}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:36px 28px}
+.card{display:flex;flex-direction:column;gap:10px;text-decoration:none}
+.card .pic{display:block;aspect-ratio:16/10;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--dead)}
+.card img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+.card:hover strong{text-decoration:underline}.card .a,.card .b{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.card strong{font-size:19px;min-width:0;overflow-wrap:anywhere}
+.card .b span:first-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pill{flex:none;background:var(--alive);border-radius:8px;padding:5px 11px;font-weight:600;font-size:15px;white-space:nowrap}.pill.on{background:var(--ink);color:var(--alive)}
+.also{border-top:2px solid var(--ink);padding-top:18px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 40px}.three>div{display:flex;flex-direction:column;gap:12px}.three svg{width:100%;height:120px}
+.three.lined>div{border-top:3px solid var(--ink);padding-top:16px;gap:6px}
+.leave{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:36px 64px}.leave dl{display:grid;gap:20px}.leave dt{font-weight:700;font-size:20px;color:var(--alive)}
+.foot{font-size:15px;color:#c9cbc4;padding-bottom:40px}.foot p{border-top:1px solid #55574f;padding-top:20px}
+
