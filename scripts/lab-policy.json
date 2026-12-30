@@ -1,0 +1,20 @@
+{"rules": [
+  {"include": "package-registries"}, {"include": "os-packages"}, {"include": "source-hosting"},
+  {"domain": "nodejs.org", "action": "allow"},
+  {"domain": "fastdl.mongodb.org", "action": "allow"},
+  {"domain": "downloads.python.org", "action": "allow"},
+  {"domain": "repo.mysql.com", "action": "allow"},
+  {"domain": "rubygems.org", "action": "allow"},
+  {"domain": "index.rubygems.org", "action": "allow"},
+  {"domain": "repo.packagist.org", "action": "allow"},
+  {"domain": "conda.anaconda.org", "action": "allow"},
+  {"domain": "conda-static.anaconda.org", "action": "allow"},
+  {"domain": "release-assets.githubusercontent.com", "action": "allow"},
+  {"domain": "objects.githubusercontent.com", "action": "allow"},
+  {"domain": "registry.bower.io", "action": "allow"},
+  {"domain": "code.jquery.com", "action": "allow"},
+  {"domain": "cdnjs.cloudflare.com", "action": "allow"},
+  {"domain": "ajax.googleapis.com", "action": "allow"},
+  {"domain": "cdn.jsdelivr.net", "action": "allow"},
+  {"domain": "unpkg.com", "action": "allow"}
+]}
