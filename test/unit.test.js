@@ -183,3 +183,7 @@ test('npm start is read down to the programs it really runs', () => {
   const two = readStart({ ...pkg('concurrent --kill-others "npm run web" "npm run api"', { web: 'better-npm-run web', api: 'node api.js' }), betterScripts: { web: { command: 'node web.js', env: { PORT: 8080, NODE_PATH: './src' } } } });
   assert.deepEqual(two, { start: 'node web.js', env: { PORT: '8080', NODE_PATH: './src' }, also: [{ start: 'node api.js', env: {} }], before: [] });
 });
+test("the project's own NODE_PATH stays in the control, a repair does not", () => {
+  const r = { node: '6.17.1', start: 'node a.js', port: 3000, env: { NODE_PATH: './src' }, fixes: [] };
+  assert.match(renderUntouched(repo, r, { NODE_PATH: './src' }), /NODE_PATH='.\/src'/); assert.doesNotMatch(renderUntouched(repo, r), /NODE_PATH/);
+});
