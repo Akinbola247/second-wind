@@ -1,0 +1,12 @@
+// Ruby projects: which Ruby, which gems, how it starts. The survey's facts go in, a first recipe comes out. No AI here.
+import path from 'node:path';
+import { MYSQL, mongoFor, mysqlFor, postgresFor } from './services.js';
+import { nodeFor } from './recipe.js';
+
+// [first day most projects had moved to it, last release of the line, the Ubuntu its ready-built copy was made on]
+export const RUBY_BY_DATE = [
+  ['2008-01-01', '1.9.3-p551', '22.04'], ['2013-06-01', '2.0.0-p648'], ['2014-03-01', '2.1.9'], ['2015-03-01', '2.2.10'], ['2016-03-01', '2.3.8'], ['2017-04-01', '2.4.10'],
+  ['2018-04-01', '2.5.9'], ['2019-04-01', '2.6.10'], ['2020-04-01', '2.7.8'], ['2021-06-01', '3.0.7'], ['2022-04-01', '3.1.7'], ['2023-04-01', '3.2.9'], ['2024-04-01', '3.3.9'], ['2025-04-01', '3.4.6'],
+];
+export const RUBIES = RUBY_BY_DATE.map((x) => x[1]);
+const line = (v) => Number(v.split('.')[0]) * 100 + Number(v.split('.')[1] || 0), inLine = (n) => RUBIES.find((v) => line(v) === n);
