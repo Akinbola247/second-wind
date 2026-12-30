@@ -34,3 +34,21 @@ a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible,p
 .mark{display:flex;gap:8px;font-family:Anybody,"Arial Black",sans-serif;font-size:22px;text-decoration:none}
 .mark span{font-weight:500;font-stretch:60%;color:var(--soft)}.mark b{font-weight:900;font-stretch:130%}
 
+/* Home */
+.hero{position:relative;overflow:hidden;margin-top:-68px;padding-top:68px}
+.hero::before{content:"";position:absolute;inset:0 0 0 66%;background:var(--alive)}
+.hero .split{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:48px;align-items:center;padding-top:56px;padding-bottom:80px}
+.hero .split.alone{grid-template-columns:minmax(0,640px)}
+.ask{display:flex;flex-direction:column;gap:10px;max-width:480px}.ask label{font-weight:600;overflow-wrap:anywhere}.ask .tick{display:flex;gap:10px;align-items:center;font-weight:400;min-height:44px;cursor:pointer}.tick input{width:22px;height:22px;margin:0;flex:none;accent-color:#1b1c19}
+.field{display:flex;gap:10px}.field input{flex:1;min-width:0;height:54px;padding:0 16px;background:#fff;border:2px solid var(--ink);border-radius:10px}
+.field input::placeholder{color:#6b6d65}
+.err{font-weight:600;padding:10px 14px;background:var(--crash);color:var(--paper);border-radius:8px}.err:empty{display:none}
+.cut{--at:42%;position:relative;aspect-ratio:16/10;border-radius:14px;overflow:hidden;background:var(--crash);box-shadow:0 24px 50px -18px rgba(27,28,25,.55)}
+.cut:focus-within{outline:3px solid var(--ink);outline-offset:4px}
+.cut pre{position:absolute;inset:0;padding:72px 28px 28px;font:15px/1.65 var(--mono);color:#c9cbc4;white-space:pre}
+.cut img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;clip-path:inset(0 0 0 var(--at))}
+.cut .tag{position:absolute;top:18px;padding:6px 12px;border-radius:8px;font-size:15px;font-weight:600;background:var(--dead);left:18px}.cut .tag.now{left:auto;right:18px;background:var(--alive)}
+.cut i{position:absolute;top:0;bottom:0;left:var(--at);width:4px;margin-left:-2px;background:var(--alive)}
+.cut i svg{position:absolute;top:50%;left:50%;width:48px;height:48px;margin:-24px 0 0 -24px;padding:12px;border-radius:50%;background:var(--alive)}
+.cut input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+.titled{display:flex;flex-wrap:wrap;gap:12px 48px;align-items:end;justify-content:space-between}.titled h2{max-width:15em}.titled p{max-width:25em}
