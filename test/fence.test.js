@@ -31,3 +31,9 @@ test('internal addresses are recognised in every spelling', () => {
   for (const ip of ['198.18.0.1', '127.0.0.1', '10.1.2.3', '169.254.169.254', '172.31.0.1', '192.168.1.1', '100.64.0.1', '0.0.0.0', '::1', '::', '::ffff:127.0.0.1', 'fdaa::3', 'fe80::1', 'nonsense']) assert.equal(isInside(ip), true, ip);
   for (const ip of ['104.16.1.1', '172.32.0.1', '2606:4700::1111']) assert.equal(isInside(ip), false, ip);
 });
+test('a hostile page cannot send anything to an internal address', { skip }, async () => {
+  const urls = [`http://127.0.0.1:${away}/a`, `http://localhost:${away}/b`, `http://[::ffff:127.0.0.1]:${away}/c`, `http://2130706433:${away}/d`, `http://127.0.0.1.:${away}/e`, `http://sprite.internal/v1/gateway/list`, '/go'];
+  const js = `Promise.all(${JSON.stringify(urls)}.map((u)=>fetch(u,{method:u=='/go'?'GET':'POST',mode:'no-cors',body:u=='/go'?undefined:'x'}).then(()=>'reached '+u,()=>0)).concat(new Promise((ok)=>{const w=new WebSocket('ws://127.0.0.1:${away}/w');w.onopen=()=>ok('ws');w.onerror=()=>ok(0)}))).then((r)=>r.every((x)=>!x))`;
+  const r = await run([{ open: '/cookies' }, { js }]);
+  assert.equal(r.pass, true, r.error); assert.deepEqual(hits, []);
+});
