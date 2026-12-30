@@ -144,3 +144,15 @@ export function firstRecipe(s, repoDate, repoName) {
   return { recipe: { bare, node, before, manager, native, installs, databases, users, hosts, dropDev, add, bower: s.bower, services, dir: s.root || '.', fixes: [...mechanicalFixes(s), ...homeFix(s, port), ...socketFix(s), ...styleFix(s), ...sampleFix(s), ...schemaFix(s, services, databases, s.root || '.'), ...setup], env, start, port, also: begun.also, front }, why };
 }
 
+/** Faults that need no judgement: the survey already knows the exact repair. */
+export function mechanicalFixes(s) {
+  const fixes = [], q = (x) => `'${x.replace(/'/g, `'\\''`)}'`, seen = new Set(), root = s.root || '.';
+  for (const c of s.caseClash || []) {
+    const dir = path.posix.dirname(c.actual), real = path.posix.basename(c.actual), want = path.posix.basename(c.asks);
+    if (real === want || real.toLowerCase() !== want.toLowerCase() || seen.has(dir + want)) continue;
+    seen.add(dir + want);
+    fixes.push({ why: `${c.code ? 'The code' : 'A page'} asks for ${want}, but ${c.code ? 'on disk it' : 'the file'} is called ${real}. That works on a Mac and fails on Linux`, sh: `ln -sf ${q(real)} ${q(path.posix.join(path.posix.relative(root, dir), want))}` });
+  }
+  return fixes;
+}
+
