@@ -58,3 +58,10 @@ function askForm(again) {
   !first && el('p', { class: 'small' }, 'New rescues need a code because each one runs unknown code on a real machine. ', el('button', { type: 'button', class: 'link', onclick: () => { ask.step = 'repo'; again(); } }, 'Change the repo')));
 }
 
+function compare(j) {
+  const box = el('div', { class: 'cut' }, el('pre', { 'aria-hidden': 'true' }, crashText(j.control?.log)), el('img', { src: shot(j), alt: `${short(j.repo.full)} running again` }),
+    el('span', { class: 'tag' }, `On today's ${lang(j)}`), el('span', { class: 'tag now' }, 'After the rescue'),
+    el('i', { 'aria-hidden': 'true' }, art('0 0 24 24', '<path d="M9 6l-6 6 6 6M15 6l6 6-6 6" fill="none" stroke="#1b1c19" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>')),
+    el('input', { type: 'range', min: 0, max: 100, value: 42, 'aria-label': 'Compare the crashed project with the revived one', oninput: (e) => box.style.setProperty('--at', e.target.value + '%') }));
+  return el('div', { class: 'col', style: 'gap:12px' }, box, el('p', { class: 'small' }, `${short(j.repo.full)}, last touched in ${j.codeDate.slice(0, 4)}. Both sides are real. Drag to compare.`));
+}
