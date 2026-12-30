@@ -338,3 +338,8 @@ test('a database name is not mistaken for a command or a docker image', () => {
   const s = surveyOf({ 'package.json': '{"scripts":{"start":"sequelize db:migrate && node app.js"},"dependencies":{"pg":"6"}}', 'app.js': "const a = { db: models.sequelize };", 'docker-compose.yml': 'services:\n  database:\n    image: postgres\n', 'config.json': '{"database": "codimd", "dialect": "postgres"}' });
   assert.deepEqual(s.databases, ['codimd']);
 });
+
+test('the PHP version: functions that are gone, then what is written down, then the date', () => {
+  assert.equal(phpFor('2012-01-01'), '5.4'); assert.equal(phpFor('2019-01-01', { old: 'mysql_connect' }), '5.6'); assert.equal(phpFor('2014-06-01', { old: 'mcrypt' }), '5.5'); assert.equal(phpFor('2018-06-01', { hint: '>=5.5.9' }), '7.2');
+  assert.equal(phpFor('2022-06-01', { hint: '^7.3' }), '7.4'); assert.equal(phpFor('2022-06-01', { hint: '^7.3|^8.0' }), '8.1'); assert.equal(phpFor('2016-07-01', { floor: '7.4' }), '7.4');
+});
