@@ -13,3 +13,9 @@ const RUN = '$HOME/revived/run.sh', FOUND = '$HOME/found/run.sh';
 const shotPath = (name) => path.join(config.dataDir, 'shots', name);
 const tail = (s, n) => (s.length > n ? '...' + s.slice(-n) : s);
 
+/** Text the check looks for must come from the app, not from the repair. */
+export function plantedText(recipe, check) {
+  const sh = recipe.fixes.map((f) => f.sh).join('\n');
+  return check.steps.map((s) => s.see).find((t) => typeof t === 'string' && t.length > 3 && !t.includes('{{token}}') && sh.includes(t)) || null;
+}
+
