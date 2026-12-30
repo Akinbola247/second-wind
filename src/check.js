@@ -180,3 +180,17 @@ export async function runCheck(check, base, { shot, timeoutMs = 25_000, launch =
   return out;
 }
 
+/** What a page does have, as selectors ready to use, so the next check needs no guessing. */
+async function offers(p) {
+  const list = await p.evaluate(() => {
+    const show = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }, esc = (t) => t.replace(/["\\]/g, ''), out = [];
+    for (const e of [...document.querySelectorAll('input:not([type=hidden]),textarea,select,button,[contenteditable=true]')].filter(show).slice(0, 14)) {
+      const tag = e.tagName.toLowerCase(), many = e.id && document.querySelectorAll('#' + CSS.escape(e.id)).length > 1, form = many && e.form ? (e.form.id ? '#' + e.form.id + ' ' : `form[action="${esc(e.form.getAttribute('action') || '')}"] `) : '';
+      out.push(form + (e.name ? `${tag}[name="${esc(e.name)}"]` : e.id ? '#' + e.id : e.type === 'submit' && tag === 'input' ? `input[value="${esc(e.value)}"]` : `${tag}:has-text("${esc((e.innerText || '').trim().slice(0, 30))}")`));
+    }
+    for (const e of [...document.querySelectorAll('a[href]')].filter((x) => show(x) && x.innerText.trim() && !/^https?:/.test(x.getAttribute('href'))).slice(0, 10)) out.push(`a[href="${esc(e.getAttribute('href'))}"]`);
+    return [...new Set(out)];
+  }).catch(() => []);
+  return list.length ? `It has: ${list.join(', ')}`.slice(0, 1100) : 'It has no fields, buttons or links to its own pages.';
+}
+
