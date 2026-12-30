@@ -193,3 +193,17 @@ const php = (() => {
     web: !!(index || artisan) && !plugin, date: sh("git log -1 --format=%cs -- '*.php' composer.json").trim() || null,
     readable: Object.fromEntries([...src.filter((f) => /(config|settings|database|db|conn)\w*\.(php|inc)$/i.test(f)).slice(0, 6), index, ...src.filter((f) => /(routes|web|header|login|register|functions)\.php$/i.test(f)).slice(0, 6), ...src.slice(0, 8), ...own.filter((f) => /(^|\/)\.htaccess$/.test(f)).slice(0, 2)].filter(Boolean).slice(0, 16).map((f) => [f, read(f, 2600)])) };
 })();
+// A page and nothing else: no server of its own, only files.
+const still = own.filter((f) => /(^|\/)index\.html?$/i.test(f) && !/(^|\/)(docs?|tests?|examples?|coverage)\//i.test(f)).sort((a, b) => a.split('/').length - b.split('/').length)[0] || null;
+const servesFiles = code.filter((f) => !front.test(f)).slice(0, 200).some((f) => /sendfile|createReadStream|readFile\w*\([^)]*(html|url|path|file)/i.test(read(f, 60000)) && /createServer/.test(read(f, 60000)));
+console.log(JSON.stringify({ schema, servesFiles, py, rb, php, still, samples, runs,
+  root: root || null, pkg, entry: entry || null, files: own.length, tree: own.filter((f) => !/\.(png|jpe?g|gif|svg|ogg|mp3|wav|woff2?|ttf|eot|ico)$/i.test(f)).slice(0, 160),
+  vendored: files.some((f) => f.startsWith('node_modules/')), lock: ['package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'pnpm-lock.yaml'].filter((f) => fs.existsSync(at(f))),
+  bower: fs.existsSync(at('bower.json')), codeDate: (sh("git log -1 --format=%cs -- '*.js' '*.coffee' package.json").trim() || null),
+  env: [...env].slice(0, 30), required: [...required], ports: [...new Set(ports)].slice(0, 6), external: [...external].slice(0, 20), caseClash: caseClash.slice(0, 40), homeCalls, socketCalls, nodeHint, unbuilt: unbuilt.slice(0, 5), serverRequired: [...serverRequired].slice(0, 40),
+  packages, databases: [...databases].slice(0, 6), users: [...users].slice(0, 6), hosts: [...hosts].slice(0, 10), sql, migrations,
+  settings: Object.fromEntries(settings.map((f) => [f, read(f, 2500)])),
+  bowerDir: (() => { try { return JSON.parse(read(at('.bowerrc'))).directory || 'bower_components'; } catch { return 'bower_components'; } })(),
+  readme: read(own.find((f) => /^readme/i.test(f)) || '', 5000), moreReadmes: Object.fromEntries(own.filter((f) => f.includes('/') && /(^|\/)readme[\w.]*$/i.test(f)).slice(0, 4).map((f) => [f, read(f, 1800)])), entryText: entry ? read(at(entry), 7000) : '',
+  pages: Object.fromEntries(pages.slice(0, 8).map((f) => [f, read(f, 3000)])),
+}));
