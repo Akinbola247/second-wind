@@ -9,3 +9,10 @@ for (const [a, n] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127
 for (const [a, n] of [['::', 96], ['::ffff:0:0', 96], ['64:ff9b::', 96], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8]]) inside.ipv6.addSubnet(a, n, 'ipv6');
 export const isInside = (ip) => { const kind = `ipv${net.isIP(ip)}`; return !inside[kind] || inside[kind].check(ip, kind); };
 
+// The address that was checked is the address that is used, so a name cannot change its answer in between.
+const lookup = (host, o, cb) => dns.lookup(host, { ...o, all: true }, (e, all = []) => {
+  const ok = all.filter((x) => !isInside(x.address));
+  if (e || !ok.length) return cb(e || new Error('internal address'));
+  return o.all ? cb(null, ok) : cb(null, ok[0].address, ok[0].family);
+});
+
