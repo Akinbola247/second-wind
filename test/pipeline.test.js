@@ -45,3 +45,7 @@ test('passing once is not enough when the replay fails', async () => {
   let n = 0; const w = world({ checks: [hard], outcome: (c, u) => !u && n++ === 0 }); await w.run();
   assert.equal(w.job.status, 'beyond'); assert.match(w.job.reason, /not when replayed/);
 });
+test('a check that only opens the page is sent back', async () => {
+  const w = world({ checks: [looks, hard], outcome: (c, u) => !u }); await w.run();
+  assert.equal(w.job.check.name, 'Message survives'); assert.equal(w.job.attempts, 2);
+});
