@@ -42,3 +42,17 @@ export function validate(check) {
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR42mP4f4QBK2IYWhIAThxwwausH18AAAAASUVORK5CYII=';
 const fileOf = (s) => { const name = /^[\w{}. -]{1,60}$/.test(s.name || '') ? s.name : '{{token}}.png', ext = name.split('.').pop().toLowerCase(), png = ext === 'png'; return { name, mimeType: { png: 'image/png', csv: 'text/csv', json: 'application/json', md: 'text/markdown' }[ext] || 'text/plain', body: png ? null : String(s.text ?? 'Hello {{token}}') }; };
 
+/** What a check can prove, judged from its shape. The runner can only lower this. */
+export function gradeOf(steps) {
+  let token = null, acted = false, best = 'opens', reloaded = new Set();
+  for (const s of steps) {
+    const who = s.as || 'a';
+    if ((typeof s.text === 'string' && s.text.includes('{{token}}')) || ('upload' in s && fileOf(s).name.includes('{{token}}'))) { token = who; acted = true; reloaded = new Set(); }
+    else if (['click', 'dblclick', 'press', 'hold', 'drag', 'fill', 'type', 'upload'].some((k) => k in s)) acted = true;
+    if ('reload' in s || 'open' in s) reloaded.add(who);
+    if (typeof s.see === 'string' && s.see.includes('{{token}}') && token && (who !== token || reloaded.has(who))) return 'strong';
+    if (isAssert(s) && acted) best = 'works';
+  }
+  return best;
+}
+
