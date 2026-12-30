@@ -146,3 +146,7 @@ test('the first recipe finds databases, schemas and build steps by itself', () =
   assert.deepEqual([recipe.services, recipe.databases, recipe.native, recipe.manager, recipe.installs, recipe.dropDev, recipe.before], [['redis', 'postgres@9.6.24'], ['todo'], ['sqlite3'], 'yarn', ['client'], false, null]);
   assert.match(recipe.fixes.at(-1).sh, /old npm run build/);
 });
+test('old command output is cut down, recent results stay', () => {
+  const m = Array.from({ length: 20 }, () => ({ role: 'tool', content: 'x'.repeat(5000) })), t = trim(m);
+  assert.ok(t[0].content.length < 900); assert.equal(t[19].content.length, 5000);
+});
