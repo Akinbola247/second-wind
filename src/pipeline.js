@@ -197,3 +197,19 @@ export async function runControl(job, say, { lab = labReal } = {}) {
   job.control = { passed: c.ok, why: c.ok ? null : c.stage === 'check' ? c.check.error : 'It never answered a request', log: npmFailure(c.buildLog || '') + aroundError(c.log || '') };
 }
 
+/** Wipe, replay the saved script, check. No model is involved, so anyone may trigger it. */
+export async function prove(job, say, { lab = labReal } = {}) {
+  say('phase', 'Wiping the machine and replaying recover.sh', { phase: 'proof' });
+  const r = await replay({ lab, say }, job.repo, job.recipe, job.check, { shot: shotPath(`${job.id}-alive.jpg`) });
+  if (!r.ok) {
+    if (job.status !== 'revived') { job.status = 'beyond'; job.reason = 'It worked once but not when replayed, so it does not count'; }
+    say('done', `The replay failed. ${r.stage === 'check' ? r.check.error : tail(r.log, 300)}`, { phase: 'done', ok: false });
+    return job;
+  }
+  const diff = await lab.exec('cd ~/revived/app && git -c core.fileMode=false status --porcelain -- . ":(exclude)package.json" ":(exclude)package-lock.json" | grep -v -E "node_modules|bower_components|\\.pyc$|__pycache__" | head -40');
+  const patch = (await lab.exec(`${DIFF} -U1 ${NOT_OURS}`, { maxBytes: 12_000 })).stdout;
+  job.proof = { seconds: r.seconds, grade: r.check.grade, meaning: GRADES[r.check.grade], broken: r.check.broken, at: new Date().toISOString(), changed: diff.stdout.trim().split('\n').filter(Boolean), patch, bare: r.check.bare };
+  job.script = r.script; job.status = 'revived';
+  say('done', `Alive. Rebuilt from nothing in ${r.seconds}s`, { phase: 'done', ok: true });
+  return job;
+}
