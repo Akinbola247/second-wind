@@ -111,3 +111,9 @@ export function facts(j, events = j.story || []) {
 /** What passing the test shows, in one sentence. */
 export const meaning = (j) => j.proof?.grade !== 'strong' ? `${j.proof?.meaning}.` : `${(j.check?.steps || []).some((s) => /\{\{token\}\}/.test(s.text || '')) ? 'The word it typed was' : 'The name of the file it sent was'} made up for this test, and it came back ${(j.check?.steps || []).some((s) => s.as && s.as !== 'a') ? 'on another person\'s screen' : 'after a reload'}.`;
 
+/** One line on what the rescue did to the project's own files. */
+export function edits(p) {
+  const list = p?.changed || [], added = list.filter((c) => /^(\?\?|A)/.test(c.trim())).length, changed = list.length - added, n = (k) => `${cap(count(k))} ${k === 1 ? 'file was' : 'files were'}`;
+  return !list.length ? 'None of its own files were changed.' : !changed ? `${n(added)} added. None of its own were changed.` : `${n(changed)} changed${added ? ` and ${count(added)} added` : ''}.`;
+}
+
