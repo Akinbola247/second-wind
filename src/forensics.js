@@ -46,3 +46,14 @@ export function readStart(pkg, { runs = [], entry } = {}) {
 /** Settings every newcomer is told to copy into place. */
 export const sampleFix = (s) => (s.samples || []).map(({ from, to }) => ({ from: path.posix.relative(s.root || '.', from), to: path.posix.relative(s.root || '.', to) })).filter((x) => !x.from.startsWith('..')).map(({ from, to }) => ({ why: `Its instructions say to copy ${from} to ${path.posix.basename(to)}`, sh: `cp -n '${from}' '${to}'`, setup: true }));
 
+const NODE_SERVER = /^(express|koa|hapi|@hapi\/hapi|connect|restify|sails|fastify|next|nuxt|meteor|@nestjs\/core|socket\.io|ws)$/;
+/** What kind of project is this? The code that serves the pages decides, not the tools around it. */
+export function kindOf(s) {
+  const nodeSide = Object.keys(s.pkg?.dependencies || {}).some((n) => NODE_SERVER.test(n)) || /(^|\s)node\s/.test(s.pkg?.scripts?.start || '');
+  if (s.rb?.web && !nodeSide) return 'ruby';
+  if (s.php?.web && !nodeSide) return 'php';
+  if (s.py && !nodeSide && (s.py.manage || s.py.framework)) return 'python';
+  const served = s.pkg ? nodeSide || s.entry || s.pkg.scripts?.start : s.entry && (s.serverRequired || []).length;
+  return !served && s.still ? 'static' : 'node';
+}
+
