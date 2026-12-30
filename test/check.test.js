@@ -64,3 +64,6 @@ test('a stylesheet that is really the home page is noticed', { skip }, async () 
   assert.deepEqual((await run([{ open: '/undressed' }, { see: 'hi' }])).bare, ['/gone.css']);
   assert.deepEqual((await run([{ open: '/' }, { see: 'Notes' }])).bare, []);
 });
+test('page expressions may use return', { skip }, async () => {
+  assert.equal((await run([{ open: '/' }, { js: 'const a = 1; return a === 1' }])).pass, true);
+});
