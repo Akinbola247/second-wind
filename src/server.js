@@ -5,6 +5,7 @@ import { gzipSync } from 'node:zlib';
 import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import { config } from './config.js';
 import { parseRepo, lookup, openPr } from './github.js';
+import { findProjects } from './finder.js';
 import { rescue, prove } from './pipeline.js';
 import { NoAllowance } from './model.js';
 
@@ -89,6 +90,15 @@ function refused(repo, ip) {
   return '';
 }
 
+// One person's old projects. A search takes dozens of GitHub requests, so an answer is kept for an hour.
+const people = new Map();
+function person(login, ip) {
+  const key = login.toLowerCase(), had = people.get(key); if (had?.until > Date.now()) return had.answer;
+  if (limited(`${ip}:who`, 10, 600_000) || limited('who', 60, 3_600_000)) return Promise.reject(new Error('Too many searches just now. Try again in a few minutes, or paste one repo.'));
+  const answer = findProjects(login); if (people.size > 500) people.clear(); people.set(key, { answer, until: Date.now() + 3_600_000 });
+  answer.catch(() => people.delete(key)); return answer;
+}
+
 const card = (j) => ({ id: j.id, repo: j.repo, status: j.status, reason: j.reason, codeDate: j.codeDate, attempts: j.attempts, waitUntil: j.waitUntil, check: j.check && { name: j.check.name }, proof: j.proof && { seconds: j.proof.seconds, grade: j.proof.grade, at: j.proof.at }, control: j.control && { why: j.control.why }, live: live === j.id, liveUrl: live === j.id ? config.liveUrl : null, at: j.at });
 const full = (j) => ({ ...card(j), found: j.found, control: j.control, recipe: j.recipe, check: j.check, proof: j.proof, model: j.model, story: j.story, stretch: j.stretch, pr: j.pr, sendPr: j.sendPr, run: j.run, canPr: !!config.githubGateway });
 
@@ -106,6 +116,7 @@ export const server = http.createServer(async (req, res) => {
     let m;
     if (!current && queue.length) pump(); // the clock stops while this Sprite sleeps, so a visit also gets things going
     if (p === '/api/state') return send(res, 200, { now: Date.now(), busy: current && { id: current.job.id, repo: current.job.repo.full, kind: current.kind }, canPr: !!config.githubGateway, waiting: ahead(), live, jobs: [...jobs.values()].sort((a, b) => b.at.localeCompare(a.at)).map(card) });
+    if ((m = /^\/api\/people\/([A-Za-z0-9-]{1,39})$/.exec(p))) return send(res, 200, await person(m[1], ip));
     if (req.method === 'POST' && p === '/api/jobs') {
       if (limited(ip, 12, 60_000)) return send(res, 429, { error: 'Too many tries. Wait a minute.' });
       const b = await readBody(req);
