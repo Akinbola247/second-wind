@@ -10,3 +10,6 @@ export const mongoFor = (date) => eraOf(MONGO, date, ['2016-06-01', '2019-01-01'
 export const postgresFor = (date) => eraOf(POSTGRES, date, ['2019-10-01', '2023-09-01']);
 export const mysqlFor = (date) => (date < '2018-01-01' ? 'mysql@5.6.51' : date < '2021-06-01' ? 'mysql@5.7.42' : 'mysql');
 
+const wait = (port) => `for i in $(seq 1 120); do (exec 3<>/dev/tcp/127.0.0.1/${port}) 2>/dev/null && break; sleep 0.25; done`;
+const apt = (cmd, pkgs) => `command -v ${cmd} >/dev/null || { sudo apt-get update -qq && sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ${pkgs} >/dev/null 2>&1; }`;
+
