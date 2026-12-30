@@ -17,3 +17,29 @@ export function phpFor(date, { hint, old, floor } = {}) {
   return floor && num(pick) < num(floor) ? floor : pick;
 }
 
+const day = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+export function firstPhp(s, repoDate) {
+  const p = s.php, date = p.date || s.codeDate || repoDate, why = [], services = [], fixes = [], env = {}, root = p.root || '.', laravel = p.laravel && Number(p.laravel);
+  const php = phpFor(date, { hint: p.hint?.version, old: p.old, floor: p.floor });
+  why.push(`Code last changed ${date}, so PHP ${php}${p.old ? ` (it uses ${p.old}, which newer PHP has dropped)` : p.hint ? ` (${path.posix.basename(p.hint.from)} says ${p.hint.version})` : ''}`);
+  if (p.framework) why.push(`It is built on ${p.framework}`);
+  if (p.composer) why.push(p.lock ? 'Package versions come from its own composer.lock' : `Packages as Packagist offered them on ${day(date, 3)}`);
+  if (p.db === 'mysql') { const v = mysqlFor(date); services.push(v); why.push(v.includes('@') ? `It talks to MySQL, so MySQL ${v.slice(6)} from the same era` : 'It talks to MySQL'); }
+  if (p.db === 'pgsql') { const v = postgresFor(date); services.push(`postgres@${v}`); why.push(`It talks to PostgreSQL, so PostgreSQL ${v} from the same era`); }
+  if (p.mongo) { const v = mongoFor(date); services.push(`mongodb@${v}`); why.push(`It talks to MongoDB, so MongoDB ${v} from the same era`); }
+  if (p.redis) { services.push('redis'); why.push('It talks to Redis'); }
+  const sql = !!p.db && p.db !== 'sqlite', dotenv = laravel >= 5, databases = sql ? (p.databases.length ? p.databases.slice(0, 2) : dotenv ? ['app'] : []) : [], users = p.db === 'pgsql' ? p.users : [];
+  if (databases.length) why.push(`Its settings name the database ${databases.join(', ')}, so ${databases.length > 1 ? 'they are' : 'it is'} created`);
+  for (const { from, to } of p.samples) fixes.push({ why: `It ships ${from} for you to copy to ${to}`, sh: `cp -n '${from}' '${to}'`, setup: true });
+  if (dotenv && sql) Object.assign(env, { DB_HOST: '127.0.0.1', DB_DATABASE: databases[0], DB_USERNAME: p.db === 'pgsql' ? 'postgres' : 'root', DB_PASSWORD: 'root' });
+  if (dotenv && p.samples.some((x) => x.to === '.env')) fixes.push({ why: 'Laravel makes its own secret key', sh: 'old php artisan key:generate', setup: true });
+  if (laravel && p.migrates) {
+    if (p.db === 'sqlite' && p.sqlite) fixes.push({ why: 'Its database is one file, which has to exist first', sh: `mkdir -p '${path.posix.dirname(p.sqlite)}' && touch '${p.sqlite}'`, setup: true });
+    fixes.push({ why: 'Laravel creates its database tables', sh: laravel < 4 ? 'old php artisan migrate:install || true; old php artisan migrate' : `old php artisan migrate --no-interaction${laravel >= 4.2 ? ' --force' : ''}`, setup: true });
+    if (p.seeds) fixes.push({ why: 'Its own starting data is loaded', sh: 'old php artisan db:seed --no-interaction || echo "the starting data did not load"', setup: true });
+  } else fixes.push(...schemaFix(s, services, databases, root));
+  if (p.rewrites) why.push('Its addresses are rewritten by Apache rules in .htaccess, so a small router follows the same rules');
+  const native = [], node = p.mix && s.pkg ? nodeFor(date) : null, port = 8000, site = p.site === '.' ? '.' : `'${p.site}'`;
+  return { recipe: { php, node, before: p.composer && !p.lock ? day(date, 3) : null, manager: 'npm', native, dropDev: false, composer: !!p.composer && !p.vendored, databases, users, hosts: (p.hosts || []).filter((h) => /^[a-z][\w-]*$/i.test(h) && h !== 'localhost'), add: [], services, dir: root, fixes, env, start: `php -S 0.0.0.0:${port} -t ${site} "$ROOT/router.php"`, port, home: true }, why };
+}
+
