@@ -25,3 +25,15 @@ export function oversizedFix(recipe, given) {
   const known = new Set(given.map((f) => f.sh));
   return recipe.fixes.find((f) => !known.has(f.sh) && f.sh.length > MAX_FIX) || null;
 }
+const DIFF = 'cd ~/revived/app && git -c core.fileMode=false diff --no-color --no-ext-diff';
+/** The list of fields is for the agent; the page only needs what went wrong. */
+const brief = (e) => (e || '').replace(/\. It has(:| no fields)[\s\S]*$/, '');
+const NOT_OURS = '-- . ":(exclude)package.json" ":(exclude)*package-lock.json" ":(exclude)*npm-shrinkwrap.json" ":(exclude)*requirements*.txt" ":(exclude)*requirements/*.txt" ":(exclude)*Gemfile*" ":(exclude)*composer.*" ":(exclude)db/schema.rb" ":(exclude)*node_modules/*" ":(exclude)*bower_components/*" ":(exclude)*.pyc" ":(exclude)*__pycache__*"';
+// Some apps write into their own folder as they build or run: CodiMD adds to its translation files. A file counts as edited by the agent when a fix names it, or could reach it without naming it.
+const LOOSE = /[*?]|\bfind\b|\bxargs\b|\bpatch\b|\bgit\b|<<|\bfor\b|\$\(|`|\beval\b|\bbase64\b|\s-[ecr]\s/;
+export function byAgent(numstat, recipe) {
+  const text = [...recipe.fixes.map((f) => f.sh), recipe.start, ...recipe.also.map((a) => a.start)].join('\n'), loose = LOOSE.test(text);
+  return numstat.trim().split('\n').map((l) => l.split('\t')).filter(([n, , f]) => f && Number(n) && (loose || text.includes(f.split('/').pop()))).map(([n, , file]) => ({ file, n: Number(n) }));
+}
+const addedLines = async (lab, recipe) => byAgent((await lab.exec(`${DIFF} --numstat ${NOT_OURS}`)).stdout, recipe);
+
