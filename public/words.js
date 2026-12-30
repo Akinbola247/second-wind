@@ -146,3 +146,20 @@ export function tries(events) {
 /** For a rescue that failed: how far it got at its best. */
 export const closest = (events) => tries(events).find((t) => !/^(The build stopped|It built but|Rebuilding)/.test(t.learned))?.learned;
 
+/** Where a run is: which of the four stages, how far the ground has filled, and what to say. */
+export function moment(j, run, elapsed) {
+  const name = short(j.repo.full), ev = run?.events || [], last = ev.at(-1), has = (re) => ev.some((e) => re.test(e.text)), secs = j.proof?.seconds || 20;
+  if (!ev.length && j.waitUntil > Date.now()) return { at: 0, fill: 0.04, title: `${name} is waiting for tomorrow's AI`, now: `The free AI models have a daily limit, and today's is used up. This rescue starts by itself after ${new Date(j.waitUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Projects that are already back can still be opened.` };
+  if (!ev.length) return { at: 0, fill: 0.04, title: `${name} is next in line`, now: 'The machine is busy with another project. This one starts as soon as it is free.' };
+  if (run.finished && run.kind === 'replay' && !last?.ok) return { at: 4, fill: 0.5, title: 'This replay did not work', now: `${name} has come back before, so it may be a passing fault. Try it once more.` };
+  if (run.finished) return { at: 4, fill: 1, title: last?.ok ? `${name} is alive` : `${name} did not make it`, now: last?.ok ? `Rebuilt from a blank machine in ${secs} seconds${run.kind === 'rescue' ? ', and the untouched copy fails the same test.' : ', with no AI involved.'}` : outcome(last?.text || '') };
+  if (run.kind === 'replay') {
+    if (has(/^Up in/)) return { at: 2, fill: 0.85, title: `${name} is up`, now: 'A browser is using it now, to be sure.' };
+    return { at: elapsed < 4 ? 0 : 1, fill: Math.min(0.8, 0.08 + 0.7 * (elapsed / secs)), title: `Bringing ${name} back`, now: `The machine was wiped. One plain script is rebuilding everything, with no AI involved. ${elapsed > secs + 15 ? 'This is slower than usual: after a quiet spell the machine can take two minutes to wake.' : `It took ${secs} seconds last time.`}` };
+  }
+  if (last.phase === 'found' || !has(/^Working out/)) return { at: 0, fill: 0.08, title: `Looking at ${name} as it was left`, now: 'First we run the untouched code on today\'s software, to see how it fails.' };
+  if (has(/^Wiping the machine/)) return { at: 2, fill: 0.88, title: 'It works. Now proving it without the agent', now: 'The machine is being wiped. One plain script rebuilds everything, and a browser uses the app again.' };
+  if (has(/^Proving it/)) return { at: 2, fill: 0.76, title: 'It works. Now proving the test means something', now: 'The same test is running on the untouched copy. That copy has to fail.' };
+  const [t] = tries(ev), n = t?.n || 0;
+  return { at: 1, fill: Math.min(0.68, 0.2 + n * 0.07), title: `Teaching ${name} to run again`, now: t ? `Try ${n}. ${t.now ? t.learned : t.trials ? 'The agent is testing ideas in the rebuilt app before it tries again from blank.' : 'The agent is working out what to change.'}` : 'The agent is reading the code to work out what it needs.' };
+}
