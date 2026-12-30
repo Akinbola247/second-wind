@@ -101,3 +101,30 @@ function installLines(r, dir) {
   return L;
 }
 
+/** The front door, in plain Node: by path, and everything that asks to become a web socket can go to its own port. */
+const door = (r) => r.front.length > 0 || r.home;
+const frontFile = (r) => (door(r) ? ['', r.front.length ? 'echo "-- front door: several ports behind one address"' : 'echo "-- front door: the app is told it is on localhost, as it was for its author"', 'cat > "$ROOT/front.cjs" <<\'FRONT\'', `const http = require('http'), net = require('net'), fs = require('fs'), path = require('path'), main = ${r.port}, routes = ${JSON.stringify(r.front)}, home = ${r.home};
+// With "home" on, addresses are rewritten both ways, so an app that only trusts localhost can be opened from anywhere.
+const ask = (h, port) => { if (!home) return h; const o = { ...h, host: 'localhost:' + port }; for (const k of ['origin', 'referer']) if (o[k]) o[k] = o[k].replace(/^https?:\\/\\/[^\\/]+/, 'http://localhost:' + port); delete o['x-forwarded-host']; delete o['accept-encoding']; delete o['x-forwarded-proto']; return o; };
+const reply = (h) => { if (home && h.location) h.location = h.location.replace(/^https?:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?(?=\\/|$)/, '') || '/'; return h; };
+const to = (url, ws) => ((ws && routes.find((r) => r.path === 'ws')) || routes.find((r) => r.port && r.path !== 'ws' && url.startsWith(r.path)) || { port: main }).port;
+// Folders of plain files. Whatever is not a file there is a question for the app.
+// Pages often spell out their own address. Anywhere but on the author's machine that leads nowhere, so it is taken out.
+const own = new RegExp('https?://(?:localhost|127[.]0[.]0[.]1):' + main + '(?=([/"\\']))', 'g'), tidy = (t) => t.replace(own, (m, next, i) => (next !== '/' && /(href|action|src)=["\\']?$/i.test(t.slice(Math.max(0, i - 8), i)) ? '/' : ''));
+const page = (a, s) => { const h = reply(a.headers), whole = h['content-length']; if (!home || !/text\\/html/.test(h['content-type'] || '') || h['content-encoding']) return false; delete h['content-length']; delete h['transfer-encoding'];
+  if (!whole) { s.writeHead(a.statusCode, h); a.on('data', (d) => s.write(Buffer.from(tidy(d.toString('latin1')), 'latin1'))); a.on('end', () => s.end()); return true; }
+  const all = []; a.on('data', (d) => all.push(d)); a.on('end', () => { const b = Buffer.from(tidy(Buffer.concat(all).toString('latin1')), 'latin1'); if (b.length || Number(whole) === 0) h['content-length'] = b.length; else h['content-length'] = whole; s.writeHead(a.statusCode, h); s.end(b); }); return true; };
+const TYPES = { html: 'text/html', htm: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', ico: 'image/x-icon', mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav', woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf', appcache: 'text/cache-manifest' };
+const file = (q, s) => { if (!/^(GET|HEAD)$/.test(q.method)) return false; for (const r of routes) { if (!r.dir || !q.url.startsWith(r.path)) continue; let want; try { want = decodeURIComponent(q.url.split('?')[0].slice(r.path.length)); } catch { return false; }
+  const top = path.join(__dirname, 'app', r.dir), is = (f) => { try { return fs.statSync(f); } catch { return null; } }; let f = path.join(top, want), st = f === top || f.startsWith(top + path.sep) || f + path.sep === top ? is(f) : null;
+  if (st && st.isDirectory()) { const page = is(path.join(f, 'index.html')); if (page && !q.url.split('?')[0].endsWith('/')) { s.writeHead(302, { location: q.url.split('?')[0] + '/' }); s.end(); return true; }
+    if (!page && !want.replace(/\\//g, '')) { const sub = fs.readdirSync(top).find((d) => /^(client|public|www|app|web|site|html)$/i.test(d) && is(path.join(top, d, 'index.html'))); if (sub) { s.writeHead(302, { location: r.path.replace(/\\/$/, '') + '/' + sub + '/' }); s.end(); return true; } }
+    f = path.join(f, 'index.html'); st = page; }
+  if (!st || !st.isFile() || f.includes('/.git/')) continue; s.writeHead(200, { 'content-type': TYPES[f.split('.').pop().toLowerCase()] || 'application/octet-stream', 'content-length': st.size }); if (q.method === 'HEAD') s.end(); else fs.createReadStream(f).pipe(s); return true; } return false; };
+const door = http.createServer((q, s) => { if (file(q, s)) return; const port = to(q.url), p = http.request({ agent: false, host: 'localhost', port, path: q.url, method: q.method, headers: ask(q.headers, port) }, (a) => { a.on('error', () => s.destroy()); if (page(a, s)) return; s.writeHead(a.statusCode, reply(a.headers)); a.pipe(s); }); p.on('error', () => { if (!s.headersSent) s.writeHead(502); s.end('The app is not answering'); }); q.on('error', () => p.destroy()); s.on('error', () => p.destroy()); q.pipe(p); });
+// One broken connection must not take the door down with it.
+process.on('uncaughtException', (e) => console.error('front door:', e.message));
+door.on('upgrade', (q, a, head) => { const b = net.connect({ port: to(q.url, true), host: 'localhost' }, () => { b.write(q.method + ' ' + q.url + ' HTTP/1.1\\r\\n' + (home ? Object.entries(ask(q.headers, to(q.url, true))).flat() : q.rawHeaders).reduce((t, v, i) => t + v + (i % 2 ? '\\r\\n' : ': '), '') + '\\r\\n'); b.write(head); a.pipe(b); b.pipe(a); }); a.on('error', () => b.destroy()); b.on('error', () => a.destroy()); });
+door.listen(${FRONT});`.replaceAll('\\\\', '\\'), 'FRONT'] : []);
+const frontLines = (r) => (door(r) ? ['pkill -f front.cjs; setsid node "$ROOT/front.cjs" >> "$HOME/app.log" 2>&1 < /dev/null &'] : []);
+
