@@ -109,3 +109,11 @@ test('a page that calls the author\'s computer is pointed at its own address', (
   assert.equal(fs.readFileSync(f, 'utf8'), 'io.connect(""); get("/api"); live("http://localhost:35729/x")');
   assert.deepEqual(homeFix({ homeCalls: [], ports: [] }, 3000), []);
 });
+test('a project without package.json gets the packages its code loads', () => {
+  const s = { pkg: null, entry: 'server.js', env: [], ports: [8080], lock: [], codeDate: '2012-08-01', serverRequired: ['express', 'fs', 'sys', 'socket.io', 'x; rm -rf /'] };
+  const { recipe, why } = firstRecipe(s, '2012-08-01');
+  assert.deepEqual(recipe.add, ['express', 'socket.io']); assert.ok(why.some((w) => /no package\.json/.test(w)));
+  assert.match(render(repo, recipe), /npm init -y[\s\S]*--before=2012-08-04 'express' 'socket\.io'/);
+  assert.match(renderUntouched(repo, recipe), /npm install --no-audit --no-fund 'express' 'socket\.io'/);
+  assert.throws(() => firstRecipe({ ...s, serverRequired: ['fs'] }, '2012-08-01'), /which packages/);
+});
