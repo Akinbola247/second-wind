@@ -94,3 +94,42 @@ export function trim(messages, keep = 14, max = 700) {
   return messages.map((m, i) => (m.role === 'tool' && i < messages.length - keep && m.content.length > max ? { ...m, content: cut(m.content, max) } : m));
 }
 
+/** Runs until an attempt passes or the budget is spent. `attempt` and `look` come from the pipeline. */
+export async function runAgent({ dossier, attempt, trial, look, say, deadline, chatImpl = chat }) {
+  const messages = [{ role: 'system', content: SYSTEM }, { role: 'user', content: dossier }];
+  let attempts = 0, idle = 0, looks = 0, trials = 0, max = config.maxAttempts;
+  for (let turn = 0; turn < config.maxTurns; turn++) {
+    if (Date.now() > deadline) return { ok: false, reason: 'Ran out of time' };
+    const { message, model } = await chatImpl(trim(messages), TOOLS, { deadline, force: turn === 0 ? 'attempt' : undefined, onNote: (n) => say('model', `Trying another model. ${n.slice(0, 140)}`) });
+    const calls = message.tool_calls || [];
+    messages.push({ role: 'assistant', content: message.content || '', ...(calls.length ? { tool_calls: calls } : {}) });
+    if (message.content?.trim()) say('thought', message.content.trim().slice(0, 700), { model });
+    if (!calls.length) {
+      if (++idle > 3) return { ok: false, reason: 'The agent stopped proposing anything to try' };
+      messages.push({ role: 'user', content: 'Use a tool: look to investigate, attempt to try a full recipe, or give_up.' });
+      continue;
+    }
+    idle = 0;
+    for (const c of calls) {
+      const reply = (content) => messages.push({ role: 'tool', tool_call_id: c.id, content: cut(content, 9000) });
+      let a;
+      try { a = parseArgs(c.function.arguments); } catch (e) { reply(`Those arguments were not valid JSON: ${e.message}`); continue; }
+      if (c.function.name === 'give_up') return { ok: false, reason: String(a.reason || 'The agent gave up').slice(0, 600) };
+      if (c.function.name === 'look' && looks >= config.maxLooks) { reply('No more looking for now. Use trial or attempt with your best idea; the result tells you more.'); continue; }
+      if (c.function.name === 'look') { looks++; say('look', String(a.cmd || '').slice(0, 400), { model }); reply(await look(String(a.cmd || 'true'))); continue; }
+      if (c.function.name === 'trial') {
+        if (trials >= config.maxTrials) { reply('No trials left. Call attempt with your best recipe and check.'); continue; }
+        trials++; looks = 0; reply(`${await trial(a.cmd, a.check, model)}\n\n${config.maxTrials - trials} trials left.`); continue;
+      }
+      if (c.function.name !== 'attempt') { reply(`There is no tool called ${c.function.name}.`); continue; }
+      if (attempts >= max) return { ok: false, reason: `Still broken after ${attempts} attempts` };
+      const res = await attempt(a.recipe, a.check, model);
+      if (!res.invalid) { attempts++; looks = 0; }
+      if (res.ok) return { ok: true, model, attempts };
+      // The app came up and only the check was wrong: stopping there would throw away a working recipe.
+      if (attempts === config.maxAttempts && res.up) max = attempts + 2;
+      reply(`${res.report}\n\n${max - attempts} attempts left.`);
+    }
+  }
+  return { ok: false, reason: 'Ran out of turns' };
+}
