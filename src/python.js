@@ -89,3 +89,10 @@ http.createServer(async (q, s) => {
   } catch (e) { s.writeHead(502); s.end(e.message); }
 }).listen(Number(port), '127.0.0.1');`;
 
+const q = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
+/** The runtime: a private copy of that Python, with its C packages ready built. */
+export function pythonRuntime(r) {
+  const v = r.python, old = num(v) < 310;
+  return [`echo "-- runtime: python ${v}"`, 'curl -fsSL https://github.com/mamba-org/micromamba-releases/releases/latest/download/micromamba-linux-64 -o "$ROOT/micromamba"; chmod +x "$ROOT/micromamba"',
+    `"$ROOT/micromamba" create -y -q --no-rc -r "$ROOT/mamba" -p "$ROOT/py" --override-channels -c conda-forge ${[`python=${v}`, `pip${num(v) <= 308 ? '<20.3' : ''}`, `setuptools${old ? '<58' : '<70'}`, 'wheel', ...r.native].map(q).join(' ')} > "$ROOT/python.log" 2>&1 || { grep -vE "^ *$" "$ROOT/python.log" | tail -n 25; exit 1; }`];
+}
