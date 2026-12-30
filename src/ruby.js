@@ -86,3 +86,23 @@ export async function gemCheck(locked, { fetchImpl = fetch } = {}) {
   return { swaps, notes };
 }
 
+/** RubyGems as it was on a day. It answers the question old bundlers ask: which versions of these gems exist, and what do they need? */
+export const GEMS_ASOF = `// RubyGems as it was on a day. Usage: node rubygems-asof.mjs DATE PORT
+import http from 'node:http';
+const [day, port] = process.argv.slice(2), known = new Map();
+const versions = (name) => { if (!known.has(name)) known.set(name, (async () => {
+  const r = await fetch('https://index.rubygems.org/info/' + name); if (!r.ok) return [];
+  const all = (await r.text()).split('\\n').filter((l) => /^\\d/.test(l)).map((l) => { const [a, rest = ''] = l.split('|'), [v, ...d] = a.split(' '), [number, ...p] = v.split('-'); return { name, number, platform: p.join('-') || 'ruby', at: (/created_at:([\\d-]{10})/.exec(rest) || [])[1] || '9', dependencies: d.join(' ').split(',').filter(Boolean).map((x) => { const i = x.indexOf(':'); return [x.slice(0, i), x.slice(i + 1).split('&').join(', ')]; }) }; }).filter((v) => v.platform === 'ruby' || v.platform === 'x86_64-linux');
+  const then = all.filter((v) => v.at <= day); if (then.length || !all.length) return then;
+  const first = all.map((v) => v.at).sort()[0]; return all.filter((v) => v.at === first); // it only moved here later: the first upload is the closest there is
+})()); return known.get(name); };
+// Ruby's own binary format, as far as a list of versions needs it.
+const long = (n) => n === 0 ? [0] : n < 123 ? [n + 5] : n < 256 ? [1, n] : n < 65536 ? [2, n & 255, n >> 8] : [3, n & 255, (n >> 8) & 255, n >> 16];
+const dump = (list) => { const out = [Buffer.from([4, 8])], syms = [], put = (...b) => out.push(Buffer.from(b)), str = (s) => { const b = Buffer.from(s); put(34, ...long(b.length)); out.push(b); }, sym = (s) => { const i = syms.indexOf(s); if (i >= 0) return put(59, ...long(i)); syms.push(s); put(58, ...long(s.length)); out.push(Buffer.from(s)); };
+  put(91, ...long(list.length)); for (const v of list) { put(123, ...long(4)); for (const k of ['name', 'number', 'platform']) { sym(k); str(v[k]); } sym('dependencies'); put(91, ...long(v.dependencies.length)); for (const [n, r] of v.dependencies) { put(91, ...long(2)); str(n); str(r); } } return Buffer.concat(out); };
+http.createServer(async (q, s) => { const u = new URL(q.url, 'http://x'); try {
+  if (u.pathname === '/api/v1/dependencies') { const names = (u.searchParams.get('gems') || '').split(',').filter(Boolean); return s.end(names.length ? dump((await Promise.all(names.map(versions))).flat()) : ''); }
+  if (!/^\\/(gems|quick)\\//.test(u.pathname)) { s.writeHead(404); return s.end(); }
+  const r = await fetch('https://rubygems.org' + u.pathname); s.writeHead(r.status); s.end(Buffer.from(await r.arrayBuffer()));
+} catch (e) { s.writeHead(502); s.end(e.message); } }).listen(Number(port), '127.0.0.1');`;
+
