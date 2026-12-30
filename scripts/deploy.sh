@@ -26,3 +26,19 @@ s spend-limit set -o "$ORG" "$LAB" "${LAB_LIMIT:-3}" >/dev/null || echo "   (no 
 s spend-limit set -o "$ORG" "$KEEPER" "${KEEPER_LIMIT:-3}" >/dev/null || echo "   (no spend limit set)"
 BLANK_CHECKPOINT="${BLANK_CHECKPOINT:-v1}"
 
+echo "== Model connector"
+CONN=$(s exec -o "$ORG" -s "$KEEPER" -- sprite-env connectors list 2>/dev/null | python3 -c '
+import json,sys
+t=sys.stdin.read(); d=json.loads(t[t.index("{"):])
+for c in d.get("connections",[]):
+    if c.get("provider")==sys.argv[1]: print(c.get("gateway_base_url","")); break' openrouter || true)
+if [ -z "$CONN" ]; then
+  echo "   No OpenRouter connector is open to $KEEPER. Create one at https://fly.io/dashboard, give label sw-keeper access, and run this again."; exit 1
+fi
+GH=$(s exec -o "$ORG" -s "$KEEPER" -- sprite-env connectors list 2>/dev/null | python3 -c '
+import json,sys
+t=sys.stdin.read(); d=json.loads(t[t.index("{"):])
+for c in d.get("connections",[]):
+    if c.get("provider")=="github": print(c.get("gateway_base_url","").rstrip("/")); break' || true)
+echo "   models: ${CONN%/}/v1   github: ${GH:-not connected (pull requests stay off)}"
+
