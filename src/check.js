@@ -194,3 +194,14 @@ async function offers(p) {
   return list.length ? `It has: ${list.join(', ')}`.slice(0, 1100) : 'It has no fields, buttons or links to its own pages.';
 }
 
+/** The first match a person could see. Pages often hold a hidden twin of the same field. */
+async function seen(p, sel, timeout) {
+  const all = p.locator(sel), one = p.locator(`${sel} >> visible=true`).first();
+  try { await one.waitFor({ state: 'visible', timeout: Math.min(timeout, 15_000) }); } catch (e) {
+    if (!/Timeout/i.test(e.message)) throw e;
+    const n = await all.count().catch(() => 0);
+    throw new Error(n ? `${n} match${n > 1 ? 'es' : ''} on ${new URL(p.url()).pathname}, but hidden: something must be clicked or opened first` : `nothing on ${new URL(p.url()).pathname} matches that selector. ${await offers(p)}`);
+  }
+  return one;
+}
+
