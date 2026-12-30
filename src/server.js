@@ -74,3 +74,8 @@ async function offer(j) {
 }
 for (const j of jobs.values()) if (j.pr?.state === 'working') offer(j); // cut short by a restart; every step checks what is already there
 
+const same = (a, b) => timingSafeEqual(createHash('sha256').update(String(a)).digest(), createHash('sha256').update(String(b)).digest());
+const allowed = (code) => !!config.accessCode && same(code || '', config.accessCode);
+const hits = new Map();
+const limited = (ip, max, ms) => { const now = Date.now(), h = (hits.get(ip) || []).filter((t) => now - t < ms); h.push(now); hits.set(ip, h); if (hits.size > 5000) hits.clear(); return h.length > max; };
+
