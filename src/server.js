@@ -56,3 +56,11 @@ for (const job of [...jobs.values()].filter((j) => ['queued', 'running'].include
 }
 setImmediate(pump); setInterval(pump, 60_000).unref();
 
+// Starts one, and returns the reason if it may not. One per project, whichever rescue it came from.
+function sendPull(j) {
+  if (j.pr && j.pr.state !== 'failed') return '';
+  const twin = [...jobs.values()].find((x) => x !== j && x.pr?.kind === 'pull' && x.repo.full === j.repo.full);
+  if (twin) { j.pr = { ...twin.pr, again: true }; save(j); return ''; }
+  if ([...jobs.values()].filter((x) => x.pr?.at > Date.now() - 86_400_000).length >= config.maxPrs) { const error = `That is ${config.maxPrs} pull requests in a day, which is the limit. Try again tomorrow.`; j.pr = { state: 'failed', error }; save(j); return error; }
+  offer(j); return '';
+}
