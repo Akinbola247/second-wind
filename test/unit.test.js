@@ -374,3 +374,9 @@ test('bigger Node projects: database address, build tools with C++ parts, dead d
   const d = firstRecipe({ ...base, env: ['PORT'], samples: [{ from: '.relaxrc.sample', to: '.relaxrc', port: 8080 }], pkg: pkg({ dependencies: { sharp: '^0.16.1' } }) }, '2016-12-01').recipe; assert.deepEqual([d.add, d.port], [['sharp@0.22.1'], 8080]);
   const s = surveyOf({ 'package.json': '{"scripts":{"start":"node app.js"}}', 'app.js': '', 'readme.md': 'copy .apprc.sample', '.apprc.sample': '{\n  "port": 8080\n}' }); assert.deepEqual(s.samples, [{ from: '.apprc.sample', to: '.apprc', port: 8080 }]);
 });
+test('only packages that make their own files get their install step', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-step-')), put = (n, scripts, gyp) => { fs.mkdirSync(path.join(dir, 'node_modules', n), { recursive: true }); fs.writeFileSync(path.join(dir, 'node_modules', n, 'package.json'), JSON.stringify({ scripts })); if (gyp) fs.writeFileSync(path.join(dir, 'node_modules', n, 'binding.gyp'), ''); };
+  put('unicode', { postinstall: 'node install.js' }); put('phantomjs', { install: 'node install.js' }); put('core-js', { postinstall: 'node postinstall.js' }); put('sharp', { install: 'node build.js' }, true); put('@a/tables', { install: 'node make.js' });
+  const line = render(repo, base).split('\n').find((l) => l.includes('install step of')), code = /\$\((node -e .*?)\); do echo/.exec(line)[1];
+  assert.equal(execFileSync('bash', ['-c', code], { cwd: dir, encoding: 'utf8' }), '@a/tables\nunicode\n');
+});
