@@ -350,3 +350,8 @@ test('an old PHP project gets its PHP, its database and its tables without being
   const own = render(repo, r), theirs = renderUntouched(repo, r); for (const x of [own, theirs, render(repo, { ...r, php: '7.4', composer: true, before: '2020-01-01' })]) execFileSync('bash', ['-n'], { input: x });
   assert.match(own, /php-5\.4\.tar\.zst/); assert.match(own, /export ROOT/); assert.doesNotMatch(own, /npm install/); assert.match(theirs, /php-cli/); assert.doesNotMatch(theirs, /php5-ubuntu|npm install/);
 });
+test('a Laravel project is set up the way its version did it', () => {
+  const p = { root: '.', site: 'public', composer: true, lock: true, databases: [], users: [], samples: [{ from: '.env.example', to: '.env' }], db: 'mysql', migrates: true, seeds: false, date: '2017-05-01' };
+  const five = firstPhp({ php: { ...p, laravel: '5.4', framework: 'Laravel 5.4' } }, '2017-05-01').recipe; assert.deepEqual(five.fixes.map((f) => f.sh), ["cp -n '.env.example' '.env'", 'old php artisan key:generate', 'old php artisan migrate --no-interaction --force']); assert.equal(five.env.DB_DATABASE, five.databases[0]); assert.match(five.start, /-t 'public'/);
+  assert.match(firstPhp({ php: { ...p, laravel: '3', samples: [], databases: ['blog'], composer: false } }, '2012-05-01').recipe.fixes[0].sh, /migrate:install/);
+});
