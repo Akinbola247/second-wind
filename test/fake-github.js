@@ -9,7 +9,8 @@ export function fakeGithub({ me = 'helper', slowFork = 0, repos = {} } = {}) {
     db.calls.push(`${method} ${u.pathname}`);
     if (!r) return [404, { message: 'Not Found' }];
     const mine = o === me || r.push, no = (s, message, errors) => [s, { message, errors }];
-    if (method === 'GET' && !tail) return [200, { full_name: full, default_branch: r.default_branch, archived: !!r.archived, private: false, allow_forking: r.allow_forking, has_pull_requests: r.pulls !== false, pull_request_creation_policy: r.policy || 'all', permissions: { push: !!mine } }];
+    if (method === 'GET' && tail === 'commits') return [200, [{ sha: r.commits.at(-1), commit: { committer: { date: '2014-01-01T00:00:00Z' } } }]];
+    if (method === 'GET' && !tail) return [200, { full_name: r.now || full, created_at: r.born || '2013-01-01T00:00:00Z', default_branch: r.default_branch, archived: !!r.archived, private: !!r.private, allow_forking: r.allow_forking, has_pull_requests: r.pulls !== false, pull_request_creation_policy: r.policy || 'all', permissions: { push: !!mine } }];
     if (method === 'POST' && tail === 'forks') {
       const old = Object.keys(db.repos).find((k) => db.repos[k].parent === full && k.startsWith(`${me}/`));
       const name = old || (db.repos[`${me}/${n}`] ? `${me}/${n}-1` : `${me}/${n}`);
