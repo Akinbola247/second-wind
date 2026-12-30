@@ -13,3 +13,17 @@ export const NODE_BY_DATE = [ // [first day this line was current, last release 
 export const NODES = NODE_BY_DATE.map((x) => x[1]);
 const major = (v) => (v.startsWith('0.') ? 0 : Number(v.split('.')[0]));
 
+export function nodeFor(date, engines) {
+  const m = /(\d+)(?:\.(\d+))?/.exec(engines || '');
+  const exact = m && !/[>]/.test(engines) &&
+    NODES.find((v) => (m[1] === '0' ? v.startsWith(`0.${m[2]}.`) : v.startsWith(`${m[1]}.`)));
+  if (exact) return exact;
+  // An odd line, such as 5 or 7, was short-lived. The next even one runs its code and got years of fixes.
+  const next = m && m[1] !== '0' && !/[>]/.test(engines) && NODES.find((v) => major(v) > Number(m[1]) && major(v) <= Math.max(4, Number(m[1]) + 1));
+  if (next) return next;
+  const below = Number(/<\s*v?(\d+)/.exec(engines || '')?.[1] || Infinity);
+  let pick = NODES[0];
+  for (const [from, v] of NODE_BY_DATE) if (date >= from && major(v) < Math.max(1, below)) pick = v;
+  return pick;
+}
+
