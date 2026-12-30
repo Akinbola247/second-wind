@@ -48,3 +48,11 @@ async function pump() {
   run.finished = true; save(job); current = null; pump();
 }
 
+// Work that a restart cut short starts over, oldest first. A job that keeps getting cut short is dropped.
+for (const job of [...jobs.values()].filter((j) => ['queued', 'running'].includes(j.status)).sort((a, b) => a.at.localeCompare(b.at))) {
+  if (job.status === 'running') job.restarts = (job.restarts || 0) + 1; job.attempts = 0;
+  if (job.restarts > 5) { job.status = 'beyond'; job.reason = 'Interrupted by restarts'; } else { job.status = 'queued'; queue.push({ job, kind: 'rescue' }); }
+  save(job);
+}
+setImmediate(pump); setInterval(pump, 60_000).unref();
+
