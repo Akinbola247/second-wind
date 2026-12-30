@@ -94,3 +94,24 @@ export async function wipe({ maxMs = 300_000, pause = 2000, restore = () => spri
  * Run a script as the supervised `app` service so the keeper's browser can reach it.
  * The supervisor restarts crashed services, which would hide a crash, so every start is counted.
  */
+/** `port` is what a browser is sent to. `ready` is the port whose answer means the app itself is up. */
+export async function serve(script, port, ready = port) {
+  const wrap = `#!/bin/bash\necho start >> ~/starts\necho "=== start $(wc -l < ~/starts)" >> ~/app.log\nexec bash ${script} >> ~/app.log 2>&1\n`;
+  const b64 = Buffer.from(wrap).toString('base64');
+  const r = await exec(`sprite-env services delete app >/dev/null 2>&1; rm -f ~/starts ~/app.log; echo ${b64} | base64 -d > ~/serve.sh; sprite-env services create app --cmd bash --args $HOME/serve.sh --http-port ${port} 2>&1 | tail -c 600; exit \${PIPESTATUS[0]}`, { timeoutMs: 45_000 });
+  if (r.status !== 0) return { up: false, code: 0, log: (r.stdout + r.stderr).slice(-1500) };
+  // Ask inside the lab, so a dead app is not mistaken for a slow network. Three crashes is a verdict.
+  // Newer Node versions may listen on ::1 only, so both addresses are tried.
+  const w = await exec(`for i in $(seq 1 90); do for h in 127.0.0.1 '[::1]'; do code=$(curl -g -s -o /dev/null -m 4 -w '%{http_code}' http://$h:${ready}/); [ "$code" != 000 ] && { echo $code; exit 0; }; done; [ "$(wc -l < ~/starts 2>/dev/null || echo 0)" -gt 3 ] && break; sleep 0.7; done; echo 000; exit 1`, { timeoutMs: 180_000 });
+  return { up: w.status === 0, code: Number(w.stdout.trim().split('\n').pop()), log: await appLog() };
+}
+
+export async function starts() {
+  return Number((await exec('wc -l < ~/starts 2>/dev/null || echo 0')).stdout.trim()) || 0;
+}
+
+export async function appLog(lines = 60) {
+  // If the last lines hold no error, put the first one found in front: a restart can push it out of view.
+  const r = await exec(`L=$(tail -n ${lines} ~/app.log 2>/dev/null | cut -c1-400 | tail -c 4000); echo "$L" | grep -qE '(Error|Exception)\\b' || grep -m1 -B4 -A4 -E '^ *[A-Za-z]*(Error|Exception)\\b' ~/app.log 2>/dev/null | cut -c1-400; echo "$L"`);
+  return r.stdout.trimEnd().slice(-6000);
+}
