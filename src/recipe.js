@@ -77,3 +77,8 @@ export const FRONT = 8088;
 /** The port a browser should be sent to. */
 export const doorOf = (recipe) => (recipe.front?.length || recipe.home ? FRONT : Number(recipe.port));
 
+const q = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
+const oneLine = (s) => String(s || '').replace(/[\r\n]+/g, ' ').slice(0, 160);
+const inApp = (d) => (d === '.' ? '"$ROOT/app"' : `"$ROOT/app"/${q(d)}`);
+const startLine = (start) => (/[;&|<>$`*]|^\w+=/.test(start) ? `exec bash -c ${q(start)}` : `exec ${start}`);
+const hostLines = (hosts) => (hosts.length ? ['', `echo "-- names from its docker setup: ${hosts.join(', ')}"`, `for h in ${hosts.join(' ')}; do grep -qw "$h" /etc/hosts || echo "127.0.0.1 $h" | sudo tee -a /etc/hosts >/dev/null; done`] : []);
