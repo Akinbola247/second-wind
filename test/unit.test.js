@@ -160,3 +160,10 @@ test('the front door sends each request to its port', async () => {
     assert.equal(await get('/x'), 'page'); assert.equal(await get('/api/x'), 'api');
   } finally { door.kill(); up.forEach((x) => x.close()); }
 });
+
+test('a hard-wired socket address follows the page', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-ws-')), text = '"ws://"+ this.host +":"+ this.port'; fs.writeFileSync(path.join(dir, 'a.js'), `var url = ${text} +"/";`);
+  const [f] = socketFix({ socketCalls: [{ file: 'a.js', text }, { file: 'a.js', text }] });
+  execFileSync('bash', ['-c', f.sh.replace('sed -i ', process.platform === 'darwin' ? "sed -i '' " : 'sed -i ')], { cwd: dir });
+  assert.match(fs.readFileSync(path.join(dir, 'a.js'), 'utf8'), /location\.host \+"\/";/);
+});
