@@ -23,3 +23,8 @@ export function rubyFor(date, { hint, rails } = {}) {
   return top && line(pick) > top ? inLine(top) : pick;
 }
 
+// What a gem with C parts needs from the system to be compiled.
+const LIBS = { pg: 'libpq-dev', sqlite3: 'libsqlite3-dev', 'sqlite3-ruby': 'libsqlite3-dev', do_sqlite3: 'libsqlite3-dev', 'dm-sqlite-adapter': 'libsqlite3-dev', 'dm-postgres-adapter': 'libpq-dev', do_postgres: 'libpq-dev', mysql2: 'libmariadb-dev libmariadb-dev-compat', mysql: 'libmariadb-dev libmariadb-dev-compat', rmagick: 'libmagickwand-dev', ffi: 'libffi-dev', curb: 'libcurl4-openssl-dev', 'charlock_holmes': 'libicu-dev', nokogiri: 'libxml2-dev libxslt1-dev', 'ruby-vips': 'libvips-dev' };
+// Groups a visitor never needs. The project runs the way its author ran it at home.
+const WITHOUT = 'production:staging:test:doc';
+
