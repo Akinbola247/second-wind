@@ -9,3 +9,11 @@ export const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
 const cut = (s, n) => (s.length > n ? s.slice(0, n).replace(/\s+\S*$/, '') + '…' : s);
 const dates = (s) => s.replace(/\d{4}-\d\d-\d\d/g, day);
 
+// Some repos are named after everything they use. Headings keep the part that says what it is.
+const FILLER = /^(node(\.?js)?|socket\.?io|express(js)?|with|and|based|using|in|a|the)$/i;
+export const short = (full) => {
+  const name = full.split('/').pop(); if (name.length <= 26) return name;
+  const kept = name.split('-').filter((w) => w && !FILLER.test(w)).join('-');
+  return kept || name;
+};
+
