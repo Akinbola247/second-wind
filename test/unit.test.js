@@ -307,3 +307,7 @@ test('a Rails project gets its Ruby, its database and its tables without being a
   assert.ok(own.includes(`ruby-${r.ruby}-ubuntu-24.04`)); assert.match(own, /mimemagic.*0\\\.3\\\.5.*\(0\.3\.10\)/); assert.doesNotMatch(own, /npm install/); assert.match(theirs, /bundle install/); assert.doesNotMatch(theirs, /ruby-builder|npm install/);
   assert.throws(() => normalise({ ...r, ruby: '9.9' }), /ruby must be/); assert.equal(kindOf({ rb: RB, pkg: { devDependencies: { gulp: '3' } } }), 'ruby');
 });
+test('settings the author left as samples are not written over', () => {
+  const f = firstRuby({ rb: { ...RB, db: { adapter: 'sqlite3' }, samples: [{ from: 'config/database.yml.example', to: 'config/database.yml' }] } }, '2016-02-29').recipe.fixes.map((x) => x.sh);
+  assert.match(f[0], /^cp -n/); assert.ok(!f.some((x) => /printf/.test(x))); assert.match(firstRuby({ rb: { ...RB, db: { adapter: 'sqlite3' } } }, '2016-02-29').recipe.fixes[0].sh, /adapter: sqlite3/);
+});
