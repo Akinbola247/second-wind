@@ -62,3 +62,8 @@ test('repo addresses', () => {
   for (const x of ['https://github.com/a-b/c.d', 'github.com/a-b/c.d.git', 'a-b/c.d', 'https://github.com/a-b/c.d/?x=1']) assert.equal(parseRepo(x), 'a-b/c.d');
   for (const x of ['', 'https://evil.test/a/b', 'a', 'a/..', 'a/b;ls', 'a/$(ls)']) assert.throws(() => parseRepo(x));
 });
+test('lookup reports missing and oversized repos in plain words', async () => {
+  const f = (status, body) => async () => ({ status, ok: status < 400, json: async () => body });
+  await assert.rejects(lookup('a/b', f(404, {})), /no public repo/);
+  await assert.rejects(lookup('a/b', f(200, { size: 300_000 })), /over 200 MB/);
+});
