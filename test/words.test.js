@@ -70,3 +70,8 @@ test('a Ruby project is described as one', () => {
   const names = facts(j).map(([n]) => n); assert.deepEqual(names.slice(0, 2), ['Ruby 1.9.3', 'Rails 3.0.10']); assert.ok(names.includes('mimemagic 0.3.10')); assert.ok(!names.some((n) => /libpq/.test(n)));
   assert.match(crashText('$ bundle install\nYour Ruby version is 4.0.7, but your Gemfile specified 2.2.4\n\n$ start\n'), /but your Gemfile/);
 });
+
+test('a PHP project is described as one', () => {
+  const j = { status: 'revived', recipe: { php: '5.4', native: [], home: true, before: null, services: [], fixes: [] }, story: [{ k: 'clue', text: 'Code last changed 2012-10-19, so PHP 5.4 (it uses mysql_connect, which newer PHP has dropped)' }, { k: 'clue', text: 'It is built on Laravel 3' }, { k: 'clue', text: 'Its addresses are rewritten by Apache rules in .htaccess, so a small router follows the same rules' }] };
+  const f = facts(j); assert.deepEqual(f.slice(0, 3).map(([n]) => n), ['PHP 5.4', 'Laravel 3', 'A small router']); assert.match(f[0][1], /newer PHP has dropped\.$/);
+});
