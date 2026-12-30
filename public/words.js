@@ -128,3 +128,18 @@ export const outcome = (t) => {
   return /^The check failed: /.test(t) ? 'The test did not find what it was looking for.' : token(t).replace(/^It works: /, 'It works. ').replace(/\bcheck\b/g, 'test').replace(/\.?$/, '.');
 };
 const gist = (t) => cut(t.replace(/`/g, '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+(?=[A-Z])/).filter((x) => !/^(Now )?let me|^Now I need/i.test(x) || /let me (try|use|move|add)/i.test(x)).slice(0, 2).join(' '), 210);
+/** The rescue as a list of tries, newest first. */
+export function tries(events) {
+  const out = []; let idea = '', loose = false; // loose: trying ideas in the running app, between two full tries
+  for (const e of events) {
+    if (e.k === 'thought') idea = gist(e.text) || idea;
+    else if (e.k === 'trial') { loose = true; if (out.length) out.at(-1).trials = (out.at(-1).trials || 0) + 1; }
+    else if (e.k === 'attempt') { loose = false; out.push({ n: e.n, idea: idea || (e.n === 1 ? 'Try what the code itself suggests' : e.fixes?.length ? cut(e.fixes.at(-1), 180) : 'Change the setup and try again'), learned: 'Rebuilding on a blank machine now.', now: true }); idea = ''; }
+    else if (loose) continue;
+    else if (out.length && e.k === 'failed') Object.assign(out.at(-1), { learned: outcome(e.text), now: false });
+    else if (out.length && (e.k === 'passed' || /^It works/.test(e.text))) Object.assign(out.at(-1), { learned: outcome(e.text).replace('Asking for a harder test.', 'The next try has to pass a harder test.'), now: false });
+    else if (out.at(-1)?.now && /^Up in/.test(e.text)) out.at(-1).learned = 'It started. A browser is using it now.';
+  }
+  return out.reverse();
+}
+
