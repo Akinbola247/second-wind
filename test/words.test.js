@@ -45,3 +45,10 @@ test('tries read as an idea and what came of it', () => {
   assert.equal(lab[0].learned, 'The build stopped.'); assert.equal(lab[0].trials, 1);
   assert.match(outcome('The check failed: step 3 {"see":"Room 1"}: never became true; page text: x'), /stuck here: see “Room 1”/);
 });
+test('each moment of a run moves the page forward', () => {
+  const at = (ev, extra = {}) => moment(job, { kind: 'rescue', events: ev, ...extra }, 5), found = { k: 'phase', phase: 'found', text: 'Looking at it as it was left' }, work = { k: 'phase', phase: 'work', text: 'Working out what it needs' };
+  const fills = [moment(job, null, 0), at([found]), at([found, work]), at([found, work, { k: 'attempt', n: 1, text: '' }]), at([found, work, { k: 'phase', text: 'Proving it without the agent' }]), at([found, work, { k: 'phase', text: 'Wiping the machine and replaying' }]), at([found, { k: 'done', ok: true, text: 'Alive' }], { finished: true })].map((m) => m.fill);
+  assert.deepEqual(fills, [...fills].sort((a, b) => a - b)); assert.equal(fills.at(-1), 1);
+  assert.match(moment(job, { kind: 'replay', finished: true, events: [{ k: 'done', ok: false, text: 'x' }] }, 5).title, /did not work/);
+  assert.match(meaning(job), /after a reload/); assert.equal(step({ wait: 5 }), null);
+});
