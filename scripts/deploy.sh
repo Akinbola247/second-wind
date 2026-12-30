@@ -53,7 +53,7 @@ CODE_LINE=""; [ -n "${ACCESS_CODE:-}" ] && CODE_LINE="export ACCESS_CODE='$ACCES
 s exec -o "$ORG" -s "$KEEPER" -- bash -lc "set -e; mkdir -p ~/second-wind ~/sw-data; cd ~/second-wind; rm -rf src public; tar xzf /tmp/sw.tgz 2>/dev/null
 npm install --no-audit --no-fund --silent; ls ~/.cache/ms-playwright 2>/dev/null | grep -q chromium || npx playwright install --with-deps chromium >/dev/null 2>&1
 OLD=\$(grep '^export ACCESS_CODE' ~/sw.env 2>/dev/null || true)
-{ echo \"export PORT=8080 DATA_DIR=\$HOME/sw-data LAB_SPRITE=$LAB BLANK_CHECKPOINT=$BLANK_CHECKPOINT MODEL_GATEWAY='${CONN%/}/v1/chat/completions' GITHUB_GATEWAY='$GH' PAGE_URL='$PAGE' LIVE_URL='$LIVE'\"; echo \"${CODE_LINE}\"; [ -z \"${CODE_LINE}\" ] && echo \"\$OLD\"; true; } > ~/sw.env; chmod 600 ~/sw.env
+{ echo \"export PORT=8080 DATA_DIR=\$HOME/sw-data LAB_SPRITE=$LAB BLANK_CHECKPOINT=$BLANK_CHECKPOINT MODEL_GATEWAY='${CONN%/}/v1/chat/completions' GITHUB_GATEWAY='$GH' PAGE_URL='$PAGE' LIVE_URL='$LIVE' OPEN_RESCUES_A_DAY=${OPEN_RESCUES_A_DAY:-12} PAID_USD_A_DAY=${PAID_USD_A_DAY:-0}\"; echo \"${CODE_LINE}\"; [ -z \"${CODE_LINE}\" ] && echo \"\$OLD\"; true; } > ~/sw.env; chmod 600 ~/sw.env
 printf '#!/bin/bash\n. ~/sw.env; cd ~/second-wind; exec node src/server.js\n' > ~/sw-start.sh
 sprite-env services delete http >/dev/null 2>&1 || true
 sprite-env services create http --cmd bash --args \$HOME/sw-start.sh --http-port 8080 >/dev/null"
