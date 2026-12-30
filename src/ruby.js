@@ -136,3 +136,6 @@ export function rubyPackages(r) {
   L.push(`(export PATH="$ROOT/tools:$PATH" MAKEFLAGS=-j8; old bundle install --jobs 8 --retry 3 > "$ROOT/bundle.log" 2>&1) || { grep -nE "rror|cannot|not found|Could not" "$ROOT/bundle.log" | head -12 || true; tail -n 30 "$ROOT/bundle.log"; exit 1; }`, 'tail -n 2 "$ROOT/bundle.log"', ...(r.before ? ["sed -i 's#http://127.0.0.1:8098#https://rubygems.org#' Gemfile Gemfile.lock"] : []));
   return L;
 }
+/** The control: what anyone would do today. */
+export const rubyUntouched = (r) => [...(r.native.length ? [`sudo apt-get update -qq; sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ${r.native.join(' ')} >/dev/null 2>&1`] : []),
+  ...(r.bare ? [`printf ${q("source 'https://rubygems.org'\\n" + r.add.map((a) => `gem '${a.split('@')[0]}'\\n`).join(''))} > Gemfile`] : []), 'export LANG=C.UTF-8; bundle install --jobs 8 > "$ROOT/install.log" 2>&1; echo "install exit $?"; grep -m6 -iE "error|could not|but your" "$ROOT/install.log"'];
