@@ -264,3 +264,17 @@ test('a package deleted from npm is found at its source, and ">0" means any vers
   assert.deepEqual(r.add.sort(), ['memcache@>0.0.0', 'ws-server@github:y/real#abc123']); assert.equal(r.before, '2012-04-13');
   normalise({ node: '6.17.1', start: 'node a.js', port: 3000, add: r.add });
 });
+test('the front door serves files, stays inside the project, and leaves the rest to the app', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-files-')); for (const [f, x] of [['app/client/index.html', 'page'], ['app/client/a b.js', 'js'], ['secret.txt', 'no'], ['app/shared/s.js', 'shared']]) { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), x); }
+  const s = render(repo, { node: '6.17.1', start: 'node a.js', port: 45131, front: [{ path: '/', dir: '.' }, { path: 'ws', port: 45131 }] });
+  fs.writeFileSync(path.join(root, 'front.cjs'), /<<'FRONT'\n([\s\S]*?)\nFRONT/.exec(s)[1].replace('listen(8088)', 'listen(45132)'));
+  const app = http.createServer((q, r) => r.end('app ' + q.url)).listen(45131), c = spawn('node', [path.join(root, 'front.cjs')], { stdio: 'ignore' });
+  const get = (p) => new Promise((ok, no) => http.get({ host: '127.0.0.1', port: 45132, path: p }, (r) => { let b = ''; r.on('data', (d) => (b += d)); r.on('end', () => ok([r.statusCode, r.headers.location || r.headers['content-type'], b])); }).on('error', no));
+  try {
+    for (let i = 0; i < 40; i++) { try { await get('/'); break; } catch { await new Promise((ok) => setTimeout(ok, 100)); } }
+    assert.deepEqual((await get('/')).slice(0, 2), [302, '/client/']); assert.deepEqual(await get('/client/'), [200, 'text/html', 'page']); assert.equal((await get('/client'))[1], '/client/');
+    assert.equal((await get('/client/a%20b.js?v=1'))[2], 'js'); assert.equal((await get('/shared/s.js'))[2], 'shared'); assert.equal((await get('/status'))[2], 'app /status');
+    for (const p of ['/../secret.txt', '/%2e%2e/secret.txt', '/client/..%2f..%2f..%2fsecret.txt']) assert.notEqual((await get(p))[2], 'no', p);
+  } finally { c.kill(); app.close(); }
+  assert.throws(() => normalise({ node: '6.17.1', start: 'node a.js', port: 3000, front: [{ path: '/', dir: '../x' }] }), /front/);
+});
