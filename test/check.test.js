@@ -37,3 +37,7 @@ test('a saved word seen after leaving and coming back is strong proof', { skip }
   const r = await run([{ open: '/' }, { fill: 'input', text: '{{token}}' }, { click: 'button' }, { open: '/' }, { see: '{{token}}' }]);
   assert.equal(r.pass, true, r.error); assert.equal(r.grade, 'strong');
 });
+test('text left sitting in an input is not proof', { skip }, async () => {
+  const r = await run([{ open: '/' }, { fill: 'input', text: '{{token}}' }, { see: '{{token}}' }]);
+  assert.equal(r.pass, false); assert.ok(r.page.usable.some((u) => u.startsWith('input[name="n"]')));
+});
