@@ -36,3 +36,10 @@ test('recipes with shell tricks in the wrong place are refused', () => {
   assert.throws(() => normalise({ ...base, port: 80 }), /port/);
   assert.equal(normalise({ ...base, dir: '../..' }).dir, '.');
 });
+test('rendered scripts are valid bash and keep odd values intact', () => {
+  const r = { ...base, services: ['mongodb@2.6.12', 'redis'], bower: true, before: '2014-03-12', add: ['x@~1'], env: { A: "it's $x" }, start: 'node a.js && echo hi', fixes: [{ why: "it's\nbroken", sh: 'echo hi' }] };
+  for (const s of [render(repo, r), renderUntouched(repo, r)]) execFileSync('bash', ['-n'], { input: s });
+  assert.match(render(repo, r), /export A='it'\\''s \$x'/);
+  assert.ok(!renderUntouched(repo, r).includes('--before'), 'the control repairs nothing');
+  assert.ok(renderUntouched(repo, r).includes('mongod'), 'the control gets the same database');
+});
