@@ -23,6 +23,7 @@ export const config = {
   eachRescues: Number(env.RESCUES_EACH_A_DAY ?? 3),
   // Paid models step in when the free allowance is gone, up to this many dollars a day. 0 means never.
   paidCap: Number(env.PAID_USD_A_DAY || 0),
+  paidUntil: env.PAID_UNTIL || '', // the last day to spend anything, such as 2027-01-07 (UTC). Empty means no end.
   paidModels: (env.PAID_MODELS || 'nvidia/nemotron-3.5-super-vl,prime-intellect/intellect-4,nvidia/nemotron-3.5-lightning').split(
     ',',
   ),

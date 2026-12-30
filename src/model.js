@@ -40,6 +40,8 @@ const add = (usd) => {
   fs.writeFileSync(f + '.tmp', JSON.stringify({ day: today(), usd: Math.max(0, spent() + usd) }));
   fs.renameSync(f + '.tmp', f);
 };
+/** What may be spent today. */
+const cap = () => (config.paidUntil && today() > config.paidUntil ? 0 : config.paidCap);
 export const most = (body) =>
   ((JSON.stringify(body).length / 2) * config.paidPrice.prompt + body.max_tokens * config.paidPrice.completion) / 1e6;
 
@@ -48,7 +50,7 @@ export const usable = (m) => !!m && (m.tool_calls?.length > 0 || !!m.content?.tr
 async function ask(model, body, signal, fetchImpl, paid) {
   const held = paid ? most(body) : 0;
   if (paid) {
-    if (spent() + held > config.paidCap) throw gone;
+    if (spent() + held > cap()) throw gone;
     add(held);
     body = { ...body, provider: { max_price: config.paidPrice }, usage: { include: true } };
   }
@@ -62,6 +64,8 @@ async function ask(model, body, signal, fetchImpl, paid) {
   if (paid) add((j.usage?.cost ?? (j.error ? 0 : held)) - held);
   const message = j.choices?.[0]?.message;
   if (/free-models-per-day/.test(j.error?.message || '')) throw new NoAllowance(j.error.metadata?.headers?.['X-RateLimit-Reset']);
+  // No credit left on the connector: the same as no paid models, so the rescue waits instead of failing.
+  if (paid && (res.status === 402 || j.error?.metadata?.reason === 'credits_exhausted')) throw gone;
   if (!usable(message)) throw new Error(`${model}: ${j.error?.message || `HTTP ${res.status}, empty answer`}`);
   return { message, model, cost: j.usage?.cost || 0 };
 }
@@ -126,11 +130,11 @@ function race(body, list, { fetchImpl, onNote, hedgeMs, paid }) {
 
 /** Free models first. Paid ones only when the free allowance is gone, and only if the owner has set a daily cap. */
 async function pass(body, o) {
-  if (!(config.paidCap > 0 && gone?.until > Date.now())) {
+  if (!(cap() > 0 && gone?.until > Date.now())) {
     try {
       return await race(body, config.models, o);
     } catch (e) {
-      if (!(e instanceof NoAllowance) || !(config.paidCap > 0)) throw e;
+      if (!(e instanceof NoAllowance) || !(cap() > 0)) throw e;
       gone = e;
     }
   }
