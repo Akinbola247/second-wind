@@ -14,3 +14,9 @@ if ! have "$LAB"; then
   s create -o "$ORG" "$LAB" --skip-console --label sw-lab --idle-timeout 5m
   s checkpoint create -o "$ORG" -s "$LAB" --comment blank >/dev/null   # flyctl names the first one v1
 fi
+echo "== What the keeper may do to the lab"
+for g in "sw-exec sprite.exec" "sw-restore sprite.restore" "sw-app app"; do set -- $g
+  s grants get -o "$ORG" "$1" --service "$2" >/dev/null 2>&1 || s grants create -o "$ORG" "$1" --service "$2" --source-label sw-keeper --target-label sw-lab --description "Second Wind: keeper to lab" >/dev/null
+done
+# The revived app gets a public link. Only the app: nothing else on the lab is reachable.
+s grants get -o "$ORG" sw-live --service app >/dev/null 2>&1 || s grants create -o "$ORG" sw-live --service app --source-label sprite_public_internet --target-label sw-lab --description "Second Wind: public link to the revived app" >/dev/null
