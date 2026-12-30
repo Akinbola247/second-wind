@@ -282,3 +282,10 @@ test('a socket server whose page nobody serves gets one', () => {
   const r = (n, over) => firstRecipe({ pkg: { dependencies: {} }, still: 'client/index.html', entry: 'server.js', env: [], ports: [8000], lock: [], serverRequired: n, ...over }, '2012-04-10').recipe.front;
   assert.deepEqual(r(['websocket-server']), [{ path: '/', dir: '.' }, { path: 'ws', port: 8000 }]); assert.deepEqual(r(['ws', 'express']), []); assert.deepEqual(r(['ws'], { servesFiles: true }), []); assert.deepEqual(r([]), []);
 });
+test('an app that hangs up halfway does not take the front door down', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-hangup-')), s = render(repo, { node: '6.17.1', start: 'node a.js', port: 45141, home: true });
+  fs.writeFileSync(path.join(dir, 'front.cjs'), /<<'FRONT'\n([\s\S]*?)\nFRONT/.exec(s)[1].replace('listen(8088)', 'listen(45142)'));
+  const app = http.createServer((q, r) => { if (q.url === '/half') { r.writeHead(200, { 'content-length': 999 }); r.write('x'); return setTimeout(() => q.socket.destroy(), 30); } if (q.url === '/none') return q.socket.destroy(); r.end('ok'); }).listen(45141), c = spawn('node', [path.join(dir, 'front.cjs')], { stdio: 'ignore' });
+  const get = (p) => new Promise((ok) => { const r = http.request({ host: '127.0.0.1', port: 45142, path: p, method: 'POST' }, (a) => { let b = ''; a.on('data', (d) => (b += d)); a.on('error', () => ok('cut')); a.on('end', () => ok(b)); }); r.on('error', () => ok('refused')); r.end('body'); });
+  try { for (let i = 0; i < 40 && await get('/') !== 'ok'; i++) await new Promise((ok) => setTimeout(ok, 100)); assert.equal(await get('/half'), 'cut'); assert.match(await get('/none'), /not answering/); assert.equal(await get('/'), 'ok'); } finally { c.kill(); app.close(); }
+});
