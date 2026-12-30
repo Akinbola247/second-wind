@@ -33,3 +33,7 @@ test('revived means: agent passed, control failed, replay passed, each from blan
   assert.deepEqual(w.seen.ran.map((r) => r[1]), [false, true, false]);
   assert.equal(w.seen.wipes, 5); // survey, as found, attempt, control, proof
 });
+test('a project that passes untouched was never dead', async () => {
+  const w = world({ checks: [hard], outcome: () => true }); await w.run();
+  assert.equal(w.job.status, 'alive'); assert.equal(w.job.proof, undefined);
+});
