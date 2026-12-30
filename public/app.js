@@ -132,3 +132,9 @@ function script(j) {
   return box;
 }
 
+/* Results */
+const TICK = '<path d="M5 12.500l4.500 4.500L19 7"/>', CROSS = '<path d="M6 6l12 12M18 6 6 18"/>';
+const marks = (list) => el('ol', {}, list.map((x) => el('li', {}, art('0 0 24 24', x.ok ? TICK : CROSS), el('span', {}, el('span', { class: 'sr' }, x.ok ? 'Passed: ' : 'Failed: '), x.text))));
+const story = (j) => { const t = tries(j.story || []).reverse(); return t.length > 0 && el('details', {}, el('summary', {}, `${j.status === 'revived' ? 'How the agent got there' : 'What the agent tried'}, in ${count(t.length)} ${t.length === 1 ? 'try' : 'tries'}`), el('ol', { class: 'steps' }, t.map((x) => el('li', {}, el('strong', {}, x.idea), el('br'), x.learned)))); };
+const fullLog = (j) => j.story?.length > 0 && el('details', {}, el('summary', {}, 'Read the full log'), el('pre', { class: 'log', tabindex: 0 }, logText(j.story)));
+
