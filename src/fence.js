@@ -16,3 +16,31 @@ const lookup = (host, o, cb) => dns.lookup(host, { ...o, all: true }, (e, all = 
   return o.all ? cb(null, ok) : cb(null, ok[0].address, ok[0].family);
 });
 
+export async function fence(base) {
+  const app = new URL(base), port = (u) => Number(u.port || (u.protocol === 'https:' ? 443 : 80)), own = `${app.hostname}:${port(app)}`;
+  const way = (host, p) => { // how to connect, or null if it may not
+    const bare = host.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
+    if (`${host.toLowerCase()}:${p}` === own) return { host: bare, port: p };
+    if (/(^|\.)(internal|local|localhost)$/.test(bare) || (net.isIP(bare) && isInside(bare))) return null;
+    return { host: bare, port: p, lookup };
+  };
+  const tunnels = new Set();
+  const server = http.createServer((req, res) => {
+    let u; try { u = new URL(req.url); } catch { return req.socket.destroy(); }
+    const to = u.protocol === 'http:' && way(u.hostname, port(u));
+    if (!to) return req.socket.destroy();
+    const { 'proxy-connection': _, ...headers } = req.headers;
+    const up = http.request({ ...to, method: req.method, path: u.pathname + u.search, headers: { ...headers, host: u.host }, agent: false, insecureHTTPParser: true }, (r) => { res.writeHead(r.statusCode, r.statusMessage, r.rawHeaders); r.on('error', () => res.destroy()).pipe(res); });
+    up.on('error', () => req.socket.destroy()); res.on('close', () => up.destroy()); req.pipe(up);
+  });
+  server.on('connect', (req, client, first) => {
+    const m = /^(.+):(\d+)$/.exec(req.url), to = m && way(m[1], Number(m[2]));
+    tunnels.add(client); client.on('error', () => {}).on('close', () => tunnels.delete(client));
+    if (!to) return client.destroy();
+    const up = net.connect(to, () => { client.write('HTTP/1.1 200 OK\r\n\r\n'); up.write(first); up.pipe(client); client.pipe(up); });
+    up.on('error', () => client.destroy()).on('close', () => client.destroy()); client.on('close', () => up.destroy());
+  });
+  server.on('clientError', (_, s) => s.destroy());
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  return { proxy: { server: `http://127.0.0.1:${server.address().port}`, bypass: '<-loopback>' }, close: () => { server.close(); server.closeAllConnections(); for (const t of tunnels) t.destroy(); } };
+}
