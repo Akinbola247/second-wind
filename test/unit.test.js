@@ -248,3 +248,11 @@ test('the install date moves to the first day every package existed', async () =
   assert.match((await dateCheck({ before: '2012-04-13' }, { dependencies: { log: '1.1.9' } }, get)).notes[0], /log@1\.1\.9 is no longer/);
   assert.match(render(repo, { node: '6.17.1', start: 'node a.js', port: 3000, drop: ['memcache'] }), /\["memcache"\]/);
 });
+test('a moving label such as react@next means what it meant that day', async () => {
+  const v = { '16.6.1': '2018-11-06', '16.7.0-alpha.0': '2018-10-25', '16.7.0-alpha.10': '2018-10-26', '16.7.0-alpha.9': '2018-10-25', '0.0.0-d5e1bf0': '2018-10-30', '16.7.0': '2018-12-20', '19.0.0': '2024-12-05' };
+  const get = async () => ({ ok: true, status: 200, json: async () => ({ time: Object.fromEntries(Object.entries(v).map(([k, t]) => [k, `${t}T10:00:00Z`])), versions: v }) });
+  const r = await dateCheck({ before: '2018-11-07' }, { dependencies: { react: 'next' } }, get);
+  assert.deepEqual([r.add, r.before], [['react@16.7.0-alpha.10'], '2018-11-07']); assert.match(r.notes[0], /"next", which meant/);
+  assert.deepEqual((await dateCheck({ before: '2018-11-07' }, { dependencies: { react: 'latest' } }, get)).add, []);
+  normalise({ node: '10.24.1', start: 'npm start', port: 3000, add: r.add });
+});
