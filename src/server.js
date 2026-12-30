@@ -17,3 +17,34 @@ for (const f of fs.readdirSync(jobsDir)) {
 }
 const save = (j) => { const f = path.join(jobsDir, `${j.id}.json`); fs.writeFileSync(f + '.tmp', JSON.stringify(j)); fs.renameSync(f + '.tmp', f); };
 
+const queue = []; let current = null; let live = null;
+const liveFile = path.join(config.dataDir, 'live');
+try { live = fs.readFileSync(liveFile, 'utf8') || null; } catch { /* nothing live yet */ }
+const setLive = (id) => { live = id; fs.writeFileSync(liveFile, id || ''); };
+
+const asleep = (q) => q.kind === 'rescue' && q.job.waitUntil > Date.now(), ahead = () => queue.filter((q) => !asleep(q)).length;
+async function pump() {
+  // Rescues wait while the free models have no allowance left. Replays need no AI, so they go ahead.
+  const next = queue.findIndex((q) => !asleep(q));
+  if (current || next < 0) return;
+  [current] = queue.splice(next, 1); delete current.job.waitUntil;
+  const { job, kind } = current, run = { kind, id: randomBytes(4).toString('hex'), events: [], startedAt: Date.now() };
+  job.run = run; setLive(null);
+  const say = (k, text, extra = {}) => { run.events.push({ t: Date.now() - run.startedAt, k, text, ...extra }); if (run.events.length % 4 === 0) save(job); };
+  try {
+    if (kind === 'rescue') { job.status = 'running'; await rescue(job, say); job.story = run.events; } else await prove(job, say);
+    if (job.status === 'revived' && run.events.at(-1)?.ok) setLive(job.id);
+    if (kind === 'rescue') agreed(job);
+  } catch (e) {
+    console.error(job.id, e);
+    if (e instanceof NoAllowance) {
+      Object.assign(job, { status: 'queued', waitUntil: e.until, attempts: 0 }); delete job.run; delete job.found;
+      for (const q of queue) if (q.kind === 'rescue') { q.job.waitUntil = e.until; save(q.job); }
+      queue.unshift({ job, kind: 'rescue' }); save(job); current = null; setTimeout(pump, e.until - Date.now() + 1000).unref(); return pump();
+    }
+    if (kind === 'rescue') { job.status = 'beyond'; job.reason = e.message; }
+    say('done', `Stopped: ${e.message}`, { phase: 'done', ok: false });
+  }
+  run.finished = true; save(job); current = null; pump();
+}
+
