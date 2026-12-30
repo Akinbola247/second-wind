@@ -187,3 +187,7 @@ test("the project's own NODE_PATH stays in the control, a repair does not", () =
   const r = { node: '6.17.1', start: 'node a.js', port: 3000, env: { NODE_PATH: './src' }, fixes: [] };
   assert.match(renderUntouched(repo, r, { NODE_PATH: './src' }), /NODE_PATH='.\/src'/); assert.doesNotMatch(renderUntouched(repo, r), /NODE_PATH/);
 });
+test('sample settings are copied into place, for the control as well', () => {
+  const [f] = sampleFix({ root: '.', samples: [{ from: 'lib/local-dist.js', to: 'lib/local.js' }] });
+  assert.equal(f.sh, "cp -n 'lib/local-dist.js' 'lib/local.js'"); assert.equal(f.setup, true);
+});
