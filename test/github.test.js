@@ -14,3 +14,12 @@ test('your own repo gets a branch and a pull request, with no fork', async () =>
   assert.deepEqual(await go(hub), { kind: 'pull', url: 'https://github.com/owner/old/pull/1' });
   assert.deepEqual(hub.writes(), ['POST /repos/owner/old/git/refs', 'PUT /repos/owner/old/contents/recover.sh', 'POST /repos/owner/old/pulls']);
 });
+test('a stranger\'s repo is forked, and nothing is written to theirs but the pull request', async () => {
+  const hub = fakeGithub({ slowFork: 4, repos: { 'owner/old': {} } }), steps = [];
+  const r = await openPr(job(), 'echo hi', { fetchImpl: hub.fetchImpl, pause: 1, say: (s) => steps.push(s) });
+  assert.equal(r.url, 'https://github.com/owner/old/pull/1');
+  assert.equal(script(hub, 'helper/old'), 'echo hi');
+  assert.deepEqual([hub.db.pulls[0].label, hub.db.pulls[0].into], ['helper:second-wind-recover', 'master']);
+  assert.deepEqual(hub.writes().filter((c) => c.includes('/owner/')), ['POST /repos/owner/old/forks', 'POST /repos/owner/old/pulls']);
+  assert.deepEqual(steps, ['Reading the project', 'Making a fork', 'Adding recover.sh to a new branch', 'Opening the pull request']);
+});
