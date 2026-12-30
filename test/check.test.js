@@ -70,3 +70,9 @@ test('page expressions may use return', { skip }, async () => {
 test('an error page fails', { skip }, async () => {
   assert.match((await run([{ open: '/broken' }, { see: 'oops' }])).error, /HTTP 500/);
 });
+test('a hidden twin of a field is skipped, and a miss says why', { skip }, async () => {
+  const ok = await run([{ open: '/twin' }, { fill: '[name=e]', text: 'hello' }, { see: 'hello' }]); assert.equal(ok.pass, true, ok.error);
+  assert.match((await run([{ open: '/twin' }, { click: '[name=gone]' }, { see: 'x' }])).error, /1 match on \/twin, but hidden/);
+  assert.match((await run([{ open: '/twin' }, { click: '#off' }, { see: 'x' }])).error, /disabled/);
+  assert.match((await run([{ open: '/twin' }, { click: '#nope' }, { see: 'x' }])).error, /nothing on \/twin matches/);
+});
