@@ -230,3 +230,7 @@ test('PyPI is served as it was on a day', async () => {
   const [then, later, before] = await Promise.all([get('2013-01-01', 45121), get('2016-01-01', 45122), get('2010-01-01', 45123)]);
   assert.match(then, /a-1/); assert.doesNotMatch(then, /a-2/); assert.match(later, /a-2/); assert.match(before, /a-1/); assert.match(then, /data-requires-python="&gt;=3"/);
 });
+test('a schema is loaded only when it is clear which file and which database', () => {
+  const s = { schema: { file: 'db/schema.sql' } };
+  assert.equal(schemaFix(s, ['postgres@9.6.24'], ['todo'])[0].sh, "psql -q -v ON_ERROR_STOP=1 todo -f 'db/schema.sql'"); assert.equal(schemaFix(s, ['mysql'], ['a', 'b']).length, 0); assert.equal(schemaFix(s, [], ['a']).length, 0);
+});
