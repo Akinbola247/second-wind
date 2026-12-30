@@ -181,7 +181,7 @@ ACCESS_CODE=choose-something-long ./scripts/deploy.sh
 
 This creates three Sprites, the grants between them, the lab's network rules and a $10 monthly spend limit on each, then starts the page. It is safe to run again, and that has been tested; a first run on an empty account has not been tested from start to finish. On the very first run it stops after creating the Sprites if there is no connector yet; add one and rerun it.
 
-Settings, all optional: `ORG`, `KEEPER`, `LABS` (one is enough), `FLY` (path to flyctl), `LAB_LIMIT`, `KEEPER_LIMIT`, `OPEN_RESCUES_A_DAY`, `PAID_USD_A_DAY`.
+Settings, all optional: `ORG`, `KEEPER`, `LABS` (one is enough), `FLY` (path to flyctl), `LAB_LIMIT`, `KEEPER_LIMIT`, `OPEN_RESCUES_A_DAY`, `PAID_USD_A_DAY`, `PAID_UNTIL`.
 
 ### Who can do what
 
@@ -195,7 +195,7 @@ Asking for a project that is already back leads to its page instead of a second 
 
 ### When the free models run out
 
-The free models share 1,000 calls a day, and a typical rescue takes about 16. When they are used up, a project whose page can be brought back without AI is brought back anyway, one that still opens untouched is shown as it is, and the agent finishes the job by itself after the reset. Anything harder waits for that. To carry on instead, set `PAID_USD_A_DAY` to the most you want to spend: the paid versions of three of the models then take over until that is gone. It is 0 by default, so nothing is spent. The most a call could cost is set aside before it is made, so an answer that never arrives still counts towards the limit. This has been tested against a stand-in only, not with real money.
+The free models share 1,000 calls a day, and a typical rescue takes about 16. When they are used up, a project whose page can be brought back without AI is brought back anyway, one that still opens untouched is shown as it is, and the agent finishes the job by itself after the reset. Anything harder waits for that. To carry on instead, set `PAID_USD_A_DAY` to the most you want to spend: the paid versions of three of the models then take over until that is gone. It is 0 by default, so nothing is spent. `PAID_UNTIL=2027-01-07` makes that the last day. It needs prepaid credit on the OpenRouter connector; without any, rescues wait as before. The most a call could cost is set aside before it is made, so an answer that never arrives still counts towards the limit. This has been tested against a stand-in only, not with real money.
 
 ### API
 
@@ -242,7 +242,7 @@ npm test                          # browser tests are skipped if Chromium is mis
 CHROME_CHANNEL=chrome npm test    # use the Chrome you already have
 ```
 
-The 128 tests cover finding a person's projects, recipe validation, grading, the check runner in a real browser, what a hostile page can reach, wiping, the wording of the page, pull requests, visitor limits, the queue, the nightly list, the spending cap, and the rules for what may count as revived, using a fake lab and a fake GitHub. The results above come from real runs on Sprites.
+The 129 tests cover finding a person's projects, recipe validation, grading, the check runner in a real browser, what a hostile page can reach, wiping, the wording of the page, pull requests, visitor limits, the queue, the nightly list, the spending cap, and the rules for what may count as revived, using a fake lab and a fake GitHub. The results above come from real runs on Sprites.
 
 ## Limits
 
