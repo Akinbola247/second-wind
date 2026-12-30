@@ -29,3 +29,10 @@ test('node version comes from the engine field, then the date', () => {
   assert.equal(nodeFor('2019-01-01', '8'), '8.17.0');
   assert.equal(nodeFor('2023-06-01', '7'), '8.17.0'); assert.equal(nodeFor('2016-12-01', '5.6.0'), '6.17.1'); assert.equal(nodeFor('2024-06-01', '>=14.0.0 <17.0.0'), '16.20.2');
 });
+test('recipes with shell tricks in the wrong place are refused', () => {
+  assert.throws(() => normalise({ ...base, add: ['x; rm -rf /'] }), /npm specs/);
+  assert.throws(() => normalise({ ...base, services: ['oracle'] }), /unknown service/);
+  assert.throws(() => normalise({ ...base, node: '7' }), /node must be/);
+  assert.throws(() => normalise({ ...base, port: 80 }), /port/);
+  assert.equal(normalise({ ...base, dir: '../..' }).dir, '.');
+});
