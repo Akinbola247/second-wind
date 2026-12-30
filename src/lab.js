@@ -43,3 +43,18 @@ export async function exec(command, opts = {}) {
   return { status: 124, stdout: (await once(`tail -c 8000 ${id}.out`, { timeoutMs: 20_000, maxBytes })).stdout, stderr: `timed out after ${timeoutMs / 1000}s` };
 }
 
+/** The platform turns calls away while it works on the machine itself. A call turned away never ran, so asking again is safe. */
+export async function patient(call, { tries = 30, pause = 2000 } = {}) {
+  for (let i = 1; ; i++) { const r = await call(); if (i >= tries || r.code === 0 || !/"code":"\w*operation_in_progress"/.test(r.err + r.out)) return r; await sleep(pause); }
+}
+
+async function once(command, { timeoutMs, maxBytes }) {
+  const args = ['sprite', 'exec', config.lab, '--no-stream', '--timeout-ms', String(timeoutMs),
+    '--max-output-bytes', String(maxBytes), '--', '/bin/bash', '-lc', command];
+  const r = await patient(() => spriteEnv(args, timeoutMs + 20_000));
+  const ev = lastEvent(r.out, 'exec');
+  if (ev) return { status: ev.exit_status, stdout: ev.stdout || '', stderr: ev.stderr || '' };
+  if (/timeout/i.test(r.out + r.err)) return { status: 124, stdout: '', stderr: `timed out after ${timeoutMs / 1000}s` };
+  throw new Error(`lab exec failed: ${(r.err || r.out).slice(0, 300)}`);
+}
+
