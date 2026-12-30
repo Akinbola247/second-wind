@@ -27,3 +27,13 @@ async function bringBack(j, button) {
   catch (e) { if (button) { button.disabled = false; button.textContent = e.message; } say(e.message); }
 }
 
+/* Home */
+// The newest entry for each project, but a success is kept over a later failure.
+function projects() {
+  const seen = new Map();
+  for (const j of state.jobs) { const o = seen.get(j.repo.full); if (!o || (j.status === 'revived' && o.status !== 'revived')) seen.set(j.repo.full, j); }
+  return [...seen.values()];
+}
+const FIRST = ['BrowserQuest', 'openbadges-backpack', 'nodecellar', 'forum', 'mean', 'Node-Mayhem'];
+const rank = (j) => (j.live ? -1 : (FIRST.indexOf(j.repo.full.split('/')[1]) + 1 || 9));
+
