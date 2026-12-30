@@ -37,3 +37,7 @@ test('a project that passes untouched was never dead', async () => {
   const w = world({ checks: [hard], outcome: () => true }); await w.run();
   assert.equal(w.job.status, 'alive'); assert.equal(w.job.proof, undefined);
 });
+test('an app that crashes and restarts during the check has failed', async () => {
+  const w = world({ checks: [hard, null], outcome: () => true, crashes: 1 }); await w.run();
+  assert.equal(w.job.status, 'beyond');
+});
