@@ -110,3 +110,17 @@ export function phpRuntime(r) {
     ini, all, bin(`$ROOT/php/usr/bin/php${v}`)];
 }
 
+const COMPOSER = 'https://github.com/composer/composer/releases/download/';
+export function phpPackages(r) {
+  if (!r.composer && !r.add.length) return [];
+  const L = [`curl -fsSL ${COMPOSER}${num(r.php) < 7.2 ? '2.2.25' : '2.8.12'}/composer.phar -o "$ROOT/composer.phar"; printf '#!/bin/sh\\nexec php "%s" "$@"\\n' "$ROOT/composer.phar" > "$ROOT/php-bin/composer"; chmod +x "$ROOT/php-bin/composer"`, 'export COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_MEMORY_LIMIT=-1 COMPOSER_NO_AUDIT=1',
+    '# the address GitHub rations is swapped for the one it does not', "[ -f composer.lock ] && sed -i -E 's#https://api.github.com/repos/([^/]+/[^/]+)/zipball/#https://codeload.github.com/\\1/legacy.zip/#' composer.lock || true"];
+  if (r.drop.length) L.push(`old composer remove --no-update --no-interaction ${r.drop.map(q).join(' ')} >/dev/null 2>&1 || true`);
+  if (r.before) L.push('cat > "$ROOT/packagist-asof.mjs" <<\'ASOF\'', PACKAGES_ASOF, 'ASOF', `node "$ROOT/packagist-asof.mjs" ${r.before} 8097 & ASOF_PID=$!; trap 'kill $ASOF_PID 2>/dev/null || true' EXIT`, 'for i in $(seq 1 40); do (exec 3<>/dev/tcp/127.0.0.1/8097) 2>/dev/null && break; sleep 0.25; done',
+    'old composer config secure-http false; old composer config repo.packagist false; old composer config repo.asof composer http://127.0.0.1:8097');
+  const flags = `--no-interaction --no-scripts --ignore-platform-reqs${r.dropDev ? ' --no-dev' : ''}`;
+  L.push(`{ ${r.add.length ? `old composer require ${flags.replace(' --no-dev', ' --update-no-dev')} ${r.add.map(q).join(' ')}` : `old composer install ${flags}`} > "$ROOT/composer.log" 2>&1; } || { tail -n 40 "$ROOT/composer.log"; exit 1; }`);
+  if (r.before) L.push('git checkout -q composer.json 2>/dev/null || true');
+  L.push('old composer run-script post-autoload-dump --no-interaction >/dev/null 2>&1 || true');
+  return L;
+}
