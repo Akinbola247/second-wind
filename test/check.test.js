@@ -76,3 +76,7 @@ test('a hidden twin of a field is skipped, and a miss says why', { skip }, async
   assert.match((await run([{ open: '/twin' }, { click: '#off' }, { see: 'x' }])).error, /disabled/);
   assert.match((await run([{ open: '/twin' }, { click: '#nope' }, { see: 'x' }])).error, /nothing on \/twin matches/);
 });
+test('a picture can be sent, and is a real picture', { skip }, async () => {
+  const r = await run([{ open: '/files' }, { upload: 'input[type=file]' }, { see: '{{token}}.png8' }, { reload: true }, { see: '{{token}}' }]);
+  assert.equal(r.pass, true, r.error); assert.equal(r.grade, 'strong');
+});
