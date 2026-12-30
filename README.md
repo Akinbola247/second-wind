@@ -207,3 +207,14 @@ CHROME_CHANNEL=chrome npm test    # use the Chrome you already have
 
 The 108 tests cover recipe validation, grading, the check runner in a real browser, what a hostile page can reach, wiping, the wording of the page, pull requests, and the rules for what may count as revived, using a fake lab and a fake GitHub. The results above come from real runs on Sprites.
 
+## Limits
+
+- Public GitHub repos of web projects in Node, Python, Ruby or PHP, up to 200 MB. Nothing for Java, .NET, Go, Elixir or mobile apps, React Native included. Plugins and themes are not apps, and it says so.
+- PHP written for 5.3 or older runs on 5.4, and Ruby 1.8 code on 1.9.3, so some of it needs repairs.
+- What it can prove depends on the project. An app that needs a sign-in with GitHub or Twitter opens, but nobody can sign in.
+- A project that depends on an outside service that has shut down will probably not come back.
+- One lab, so one job at a time and one live app at a time. Starting another project takes the previous one down until someone brings it back.
+- A revived app is a demo, not something to run in production: its packages are as old as it is. What visitors type into it is lost at the next wipe.
+- After a quiet spell the platform can take about two minutes to wipe the lab, so the first replay of the day may be slow. The page says so when it happens.
+- It uses free models, which are often busy and share a daily allowance. When that is used up, new rescues wait in line until it returns at 00:01 UTC and then start by themselves. Rebuilding a revived project needs no model, so that always works.
+
