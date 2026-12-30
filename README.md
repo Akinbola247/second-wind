@@ -167,6 +167,7 @@ A small **front door** sits before the app when it needs one. It joins several p
 | [src/services.js](src/services.js) | Databases of the right age |
 | [src/lab.js](src/lab.js) | Wiping and running things on the lab Sprite |
 | [src/model.js](src/model.js) | Races free models and moves on when one is busy |
+| [src/claude.js](src/claude.js) | Claude as the paid backup: translates the conversation and counts the cost |
 | [src/fence.js](src/fence.js) | Keeps the test browser away from internal addresses, so a hostile page can't use the connectors |
 | [src/github.js](src/github.js) | Repo lookup, forks and pull requests |
 | [src/server.js](src/server.js), [public/](public/) | The web page and its API. [public/words.js](public/words.js) turns raw results into plain sentences |
@@ -195,7 +196,7 @@ Asking for a project that is already back leads to its page instead of a second 
 
 ### When the free models run out
 
-The free models share 1,000 calls a day, and a typical rescue takes about 16. When they are used up, a project whose page can be brought back without AI is brought back anyway, one that still opens untouched is shown as it is, and the agent finishes the job by itself after the reset. Anything harder waits for that. To carry on instead, set `PAID_USD_A_DAY` to the most you want to spend: the paid versions of three of the models then take over until that is gone. It is 0 by default, so nothing is spent. `PAID_UNTIL=2027-01-07` makes that the last day. It needs prepaid credit on the OpenRouter connector; without any, rescues wait as before. The most a call could cost is set aside before it is made, so an answer that never arrives still counts towards the limit. This has been tested against a stand-in only, not with real money.
+The free models share 1,000 calls a day, and a typical rescue takes about 16. When they are used up, a project whose page can be brought back without AI is brought back anyway, one that still opens untouched is shown as it is, and the agent finishes the job by itself after the reset. Anything harder waits for that. To carry on instead, set `PAID_USD_A_DAY` to the most you want to spend: Claude Haiku 5.5 then takes over through the Sprites Claude connector until that is gone, or the paid versions of three of the free models if there is no Claude connector. It is 0 by default, so nothing is spent. `PAID_UNTIL=2027-01-07` makes that the last day. It needs credit in the Claude Console (a Claude subscription can't be linked) or on the OpenRouter connector; without any, rescues wait as before. The most a call could cost is set aside before it is made, so an answer that never arrives still counts towards the limit. This has been tested against a stand-in only, not with real money.
 
 ### API
 
@@ -242,7 +243,7 @@ npm test                          # browser tests are skipped if Chromium is mis
 CHROME_CHANNEL=chrome npm test    # use the Chrome you already have
 ```
 
-The 129 tests cover finding a person's projects, recipe validation, grading, the check runner in a real browser, what a hostile page can reach, wiping, the wording of the page, pull requests, visitor limits, the queue, the nightly list, the spending cap, and the rules for what may count as revived, using a fake lab and a fake GitHub. The results above come from real runs on Sprites.
+The 135 tests cover finding a person's projects, recipe validation, grading, the check runner in a real browser, what a hostile page can reach, wiping, the wording of the page, pull requests, visitor limits, the queue, the nightly list, the spending cap, and the rules for what may count as revived, using a fake lab and a fake GitHub. The results above come from real runs on Sprites.
 
 ## Limits
 
