@@ -29,3 +29,6 @@ export async function lookup(full, fetchImpl = fetch) {
 // The reasons are written by a model that has read a stranger's code: no pings, no issue links, no markup.
 const plain = (t) => String(t).replace(/[<>[\]`\r\n]+/g, ' ').replace(/\bhttps?:\/\//gi, '').replace(/([@#])(?=\w)/g, '$1\u200b').replace(/\s+/g, ' ').trim().slice(0, 300);
 
+const NAMES = { node: 'Node', python: 'Python', ruby: 'Ruby', php: 'PHP', mysql: 'MySQL', mongodb: 'MongoDB', postgres: 'PostgreSQL', postgresql: 'PostgreSQL', redis: 'Redis', mariadb: 'MariaDB' };
+const runsOn = (r) => [...['php', 'ruby', 'python', 'node'].filter((k) => r[k]).map((k) => `${NAMES[k]} ${plain(r[k])}`), ...(r.services || []).map((x) => { const [n, v] = String(x).split('@'); return `${NAMES[n] || plain(n)}${v ? ` ${plain(v)}` : ''}`; })];
+
