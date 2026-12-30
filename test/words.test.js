@@ -12,3 +12,7 @@ test('long names are cut to the part that says what it is', () => {
   assert.equal(short('a/Chat-Tutorial-with-Node.js--Socket.io-and-Express'), 'Chat-Tutorial');
   assert.equal(short('a/node-express-socket.io-with-express'), 'node-express-socket.io-with-express');
 });
+test('the headline counts honestly', () => {
+  assert.equal(headline(10, 9), 'Nine of the ten projects we tried came back');
+  assert.equal(headline(3, 3), 'All three projects we tried came back'); assert.equal(headline(2, 0), 'None of the two projects we tried came back');
+});
