@@ -43,3 +43,8 @@ test('running it again never makes a second one, even after the owner closed it'
   assert.deepEqual([b.url, b.again, hub.db.pulls.length], [a.url, true, 1]);
   assert.deepEqual(hub.writes().slice(n), ['POST /repos/owner/old/forks']); // answers with the fork that exists
 });
+test('a run cut short picks up where it stopped, and a lost answer is looked up', async () => {
+  const hub = fakeGithub({ repos: { 'owner/old': {}, 'helper/old': { parent: 'owner/old', refs: { master: 'tested', 'second-wind-recover': 'tested' }, files: { 'second-wind-recover:recover.sh': Buffer.from('half').toString('base64') } } } });
+  hub.db.loseNextPull = true;
+  assert.deepEqual([(await go(hub)).url, hub.db.pulls.length, script(hub, 'helper/old')], ['https://github.com/owner/old/pull/1', 1, 'echo hi']);
+});
