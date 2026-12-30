@@ -37,3 +37,22 @@ export function byAgent(numstat, recipe) {
 }
 const addedLines = async (lab, recipe) => byAgent((await lab.exec(`${DIFF} --numstat ${NOT_OURS}`)).stdout, recipe);
 
+async function replay({ lab, say }, repo, recipe, check, { shot, untouched = false, own = {} } = {}) {
+  const t0 = Date.now();
+  await lab.wipe();
+  const script = untouched ? renderUntouched(repo, recipe, own) : render(repo, recipe);
+  const file = untouched ? 'found.sh' : 'recover.sh';
+  await lab.putFile(`~/${file}`, script);
+  const b = await lab.exec(`bash ~/${file} 2>&1`, { timeoutMs: 720_000 });
+  const log = b.stdout + b.stderr;
+  if (b.status !== 0) return { stage: 'build', ok: false, log: tail(log, 5000), status: b.status, script };
+  const up = await lab.serve(untouched ? FOUND : RUN, doorOf(recipe), Number(recipe.port));
+  const seconds = Math.round((Date.now() - t0) / 1000);
+  if (!up.up) return { stage: 'start', ok: false, log: up.log, buildLog: tail(log, 1500), script, seconds };
+  say('step', `Up in ${seconds}s. Opening it in a browser`);
+  const res = await (lab.runCheck || runCheck)(check, config.labUrl, { shot });
+  const crashes = await lab.starts() - 1;
+  if (crashes > 0) { res.pass = false; res.error = `the server crashed ${crashes} time(s) while the page was being used${res.error ? `; ${res.error}` : ''}`; }
+  return { stage: 'check', ok: res.pass, check: res, crashes, seconds, log: await lab.appLog(), script };
+}
+
