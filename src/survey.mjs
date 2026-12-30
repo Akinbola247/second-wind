@@ -57,3 +57,12 @@ for (const f of code.slice(0, 500)) {
 // The port that serves the pages comes before one that only carries sockets.
 const web = new Set(code.slice(0, 200).flatMap((f) => [...read(f, 60000).matchAll(/\b(?:app|server|httpServer)\.listen\(\s*(\d{4,5})/g)].map((m) => Number(m[1]))));
 ports = [...ports.filter((p) => web.has(p)), ...ports.filter((p) => !web.has(p))];
+// Databases: names, users and hosts the project was written with, wherever they are written down.
+const settings = own.filter((f) => /(^|\/)(\.env[\w.-]*|[\w.-]*(config|database|db|connection|knexfile|settings|ormconfig|default|development|local|sequelize)[\w.-]*\.(js|ts|py|json|ya?ml|coffee|example|sample|dist|env)|docker-compose[\w.-]*\.ya?ml|Procfile|app\.json)$/i.test(f) && !front.test(f) && !/(webpack|babel|tsconfig|jest|karma|eslint|tslint|angular|next\.config|test)/i.test(f)).slice(0, 14);
+const dbText = [...new Set([...settings, ...code.slice(0, 120)])].map((f) => read(f, 30000)).join('\n'), databases = new Set(), users = new Set(), hosts = new Set();
+for (const m of dbText.matchAll(/\b(?:postgres(?:ql)?|mysql|mariadb):\/\/([\w.-]+)?(?::[^@\s'"]*)?@?([\w.-]+)?(?::\d+)?\/([\w-]+)/g)) { databases.add(m[3]); if (m[1] && m[2]) users.add(m[1]); }
+if (/postgres|mysql|mariadb|sequelize|knex|typeorm/i.test(dbText)) {
+  for (const m of dbText.matchAll(/\b(?:database|db_?name|dbname|db|(?:postgres|mysql|pg|db)_?(?:db|database|name)|name)['"]?[ \t]*(?:=|:(?=[ \t'"]))[ \t]*(?:process\.env\.\w+\s*(?:\|\||\?\?)\s*)?['"]?([a-z][\w-]{1,50})(?![\w-]|\s*[.(])['"]?/gi)) if (!/^(process|config|env|true|false|null|undefined|string|name|database|mysql|postgres|mariadb|sqlite|require|test_?name)$/i.test(m[1]) && /data|db/i.test(m[0].split(/[:=]/)[0])) databases.add(m[1]);
+  for (const m of dbText.matchAll(/\b(?:user(?:name)?|db_?user(?:name)?|(?:postgres|mysql|pg)_?user)['"]?\s*[:=]\s*(?:process\.env\.\w+\s*(?:\|\||\?\?)\s*)?['"]([a-z][\w-]{1,40})['"]/gi)) if (!/^(process|config|user|username|string|name)$/i.test(m[1])) users.add(m[1]);
+}
+for (const f of own.filter((x) => /(^|\/)docker-compose[\w.-]*\.ya?ml$/i.test(x)).slice(0, 3)) { let on = false; for (const l of read(f, 20000).split('\n')) { if (/^services:/.test(l)) on = true; else if (/^\S/.test(l)) on = false; const m = on && /^ {2}([a-z][\w-]*):\s*$/i.exec(l); if (m) hosts.add(m[1]); } }
