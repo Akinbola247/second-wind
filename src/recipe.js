@@ -200,3 +200,5 @@ export function renderUntouched(repo, recipe, own = {}) {
     'export NODE_OPTIONS=--dns-result-order=ipv4first', ...runLines(r, svc, env), ...Object.entries({ PORT: String(r.port), ...env }).map(([k, v]) => `export ${k}=${q(v)}`), startLine(r.start), 'RUN', 'exit 0'].join('\n') + '\n';
 }
 
+/** "Node 8.17.0", "Python 2.7", or both. */
+export const runtimeOf = (r) => [r.python && `Python ${r.python}`, r.ruby && `Ruby ${r.ruby.replace(/-p\d+$/, '')}`, r.php && `PHP ${r.php}`, r.node && `Node ${r.node}`].filter(Boolean).join(' and ');
