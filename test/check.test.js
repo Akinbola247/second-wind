@@ -51,3 +51,7 @@ test('drawing on a canvas is seen, and a canvas that moves by itself proves noth
   assert.equal(good.pass, true, good.error); assert.equal(good.grade, 'works');
   assert.equal(spin.grade, 'opens'); assert.equal(still.pass, false);
 });
+test('typing waits for the page to settle, as a person would', { skip }, async () => {
+  const r = await run([{ open: '/late' }, { click: '#n' }, { fill: '#t', text: '{{token}}' }, { click: '#s' }, { see: '{{token}}' }]);
+  assert.equal(r.pass, true, r.error);
+});
