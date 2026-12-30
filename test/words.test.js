@@ -37,3 +37,11 @@ test('the crash shown is the crash, without the restart after it', () => {
   const t = crashText('ok\nx/fresh.js:29\n  var a = b.c;\n          ^\n\nTypeError: no\n    at y (/home/sprite/found/app/z.js:1)\n\nNode.js v26.10.0\n=== start 3\nlistening');
   assert.match(t, /^x\/fresh\.js:29/); assert.match(t, /at y \(z\.js:1\)/); assert.match(t, /v26\.10\.0$/);
 });
+test('tries read as an idea and what came of it', () => {
+  const t = tries([{ k: 'attempt', n: 1, text: '' }, { k: 'failed', text: 'The build stopped' }, { k: 'thought', text: 'The date is wrong. Let me try a later date.' }, { k: 'attempt', n: 2, text: '' }, { k: 'step', text: 'Up in 9s. Opening it in a browser' }]);
+  assert.deepEqual(t.map((x) => x.n), [2, 1]); assert.equal(t[1].learned, 'The build stopped.'); assert.match(t[0].idea, /^The date is wrong/); assert.match(t[0].learned, /browser is using it/);
+  assert.equal(closest([{ k: 'attempt', n: 1, text: '' }, { k: 'failed', text: 'The check failed: step 1 {"open":"/"}: HTTP 500' }, { k: 'attempt', n: 2, text: '' }, { k: 'failed', text: 'The build stopped' }]), 'The page only gave an error (HTTP 500).');
+  const lab = tries([{ k: 'attempt', n: 1, text: '' }, { k: 'failed', text: 'The build stopped' }, { k: 'trial', text: 'x' }, { k: 'failed', text: 'It did not start' }]);
+  assert.equal(lab[0].learned, 'The build stopped.'); assert.equal(lab[0].trials, 1);
+  assert.match(outcome('The check failed: step 3 {"see":"Room 1"}: never became true; page text: x'), /stuck here: see “Room 1”/);
+});
