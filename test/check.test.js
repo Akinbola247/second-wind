@@ -45,3 +45,9 @@ test('an expectation that was already true is marked down', { skip }, async () =
   const r = await run([{ open: '/' }, { click: 'h1' }, { see: 'Notes' }]);
   assert.equal(r.grade, 'opens'); assert.ok(r.warning);
 });
+test('drawing on a canvas is seen, and a canvas that moves by itself proves nothing', { skip }, async () => {
+  const draw = (url) => run([{ open: url }, { drag: 'canvas' }, { changed: 'canvas' }]);
+  const [good, spin, still] = await Promise.all([draw('/draw'), draw('/spin'), run([{ open: '/' }, { drag: 'h1' }, { changed: 'ul' }])]);
+  assert.equal(good.pass, true, good.error); assert.equal(good.grade, 'works');
+  assert.equal(spin.grade, 'opens'); assert.equal(still.pass, false);
+});
