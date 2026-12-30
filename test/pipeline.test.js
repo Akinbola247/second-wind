@@ -60,3 +60,9 @@ test('an app that lost its styles is sent back once', async () => {
   assert.equal(w.job.status, 'revived'); assert.equal(w.job.attempts, 2); assert.deepEqual(w.job.proof.bare, []);
   assert.ok(w.seen.events.some((e) => /lost its styles/.test(e[1])));
 });
+test('writing the missing feature is not a repair', async () => {
+  const long = world({ checks: [hard, null], outcome: (c, u) => !u, fixes: [{ why: 'Add a route', sh: `cat >> app.js <<X\n${'app.get("/x")\n'.repeat(60)}X` }] }); await long.run();
+  assert.equal(long.job.status, 'beyond'); assert.equal(long.seen.ran.length, 0);
+  const sly = world({ checks: [hard, null], outcome: (c, u) => !u, fixes: [{ why: 'Fetch a file', sh: 'curl -s x > app.js' }], added: 40 }); await sly.run();
+  assert.equal(sly.job.status, 'beyond'); assert.ok(sly.seen.events.some((e) => /rewrite/.test(e[1])));
+});
