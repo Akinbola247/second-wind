@@ -256,3 +256,11 @@ test('a moving label such as react@next means what it meant that day', async () 
   assert.deepEqual((await dateCheck({ before: '2018-11-07' }, { dependencies: { react: 'latest' } }, get)).add, []);
   normalise({ node: '10.24.1', start: 'npm start', port: 3000, add: r.add });
 });
+test('a package deleted from npm is found at its source, and ">0" means any version again', async () => {
+  const pages = { 'registry.npmjs.org/ws-server': { time: { unpublished: {} } }, 'registry.npmjs.org/memcache': { time: { '0.1.0': '2011-01-01T0' }, versions: { '0.1.0': {} } },
+    'api.github.com/search': { items: [{ full_name: 'x/fake', default_branch: 'main' }, { full_name: 'y/real', default_branch: 'master' }] }, 'x/fake/main/package.json': { name: 'other' }, 'y/real/master/package.json': { name: 'ws-server' }, 'y/real/commits?until=2012-04-13': [{ sha: 'abc123' }] };
+  const get = async (u) => { const k = Object.keys(pages).find((x) => u.includes(x)); return { ok: !!k, status: k ? 200 : 404, json: async () => pages[k] }; };
+  const r = await dateCheck({ before: '2012-04-13', dropDev: true }, { dependencies: { 'ws-server': '>0', memcache: '>0' } }, get);
+  assert.deepEqual(r.add.sort(), ['memcache@>0.0.0', 'ws-server@github:y/real#abc123']); assert.equal(r.before, '2012-04-13');
+  normalise({ node: '6.17.1', start: 'node a.js', port: 3000, add: r.add });
+});
