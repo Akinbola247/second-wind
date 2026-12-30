@@ -19,3 +19,9 @@ export function plantedText(recipe, check) {
   return check.steps.map((s) => s.see).find((t) => typeof t === 'string' && t.length > 3 && !t.includes('{{token}}') && sh.includes(t)) || null;
 }
 
+/** A repair, not a rewrite: long fixes and new code in the project's own files are refused. */
+export const MAX_FIX = 500, MAX_ADDED = 12;
+export function oversizedFix(recipe, given) {
+  const known = new Set(given.map((f) => f.sh));
+  return recipe.fixes.find((f) => !known.has(f.sh) && f.sh.length > MAX_FIX) || null;
+}
