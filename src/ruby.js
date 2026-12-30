@@ -14,3 +14,12 @@ const line = (v) => Number(v.split('.')[0]) * 100 + Number(v.split('.')[1] || 0)
 const RAILS_TOP = [['3.2', 109], ['4.0', 201], ['4.2', 203], ['5.0', 204], ['5.2', 206], ['6.1', 207], ['7.0', 300], ['7.1', 302]];
 const older = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); return x[0] !== y[0] ? x[0] < y[0] : (x[1] || 0) < (y[1] || 0); };
 
+/** What the author wrote down wins, then the date, held back to what its Rails can run on. */
+export function rubyFor(date, { hint, rails } = {}) {
+  const m = /(\d)\.(\d+)/.exec(hint || '');
+  if (m) return inLine(line(m[0])) || (line(m[0]) < 109 ? RUBIES[0] : RUBIES.at(-1));
+  let pick = RUBIES[0]; for (const [from, v] of RUBY_BY_DATE) if (date >= from) pick = v;
+  const top = rails && RAILS_TOP.find(([v]) => older(rails, v))?.[1];
+  return top && line(pick) > top ? inLine(top) : pick;
+}
+
