@@ -39,3 +39,12 @@ export function copies(j) {
   return { left, right: ['Rebuilt by recover.sh, with no agent involved', ...said.filter(Boolean), 'The server never crashed'].map((text) => ({ ok: true, text })) };
 }
 
+export const crashText = (log) => {
+  log = plain(log).replaceAll('/home/sprite/found/app/', '');
+  if (/^\$ (npm|pip|bundle|composer) install/.test(log)) return log.split('\n').filter((l) => !/^\s+at |complete log|^\s*$/.test(l)).slice(0, 12).join('\n');
+  const lines = (log || 'It never showed a page').trim().split('\n').filter((l) => !/^\s*$|Warning:|--trace-|^=== start|circular dependency/.test(l));
+  let i = lines.findIndex((l) => /^\s*(Uncaught )?[\w.]*(Error|Exception)\b/.test(l)); if (i < 0) i = lines.findIndex((l) => /\b\w*(Error|Exception)\b/.test(l)); if (i > 0 && /^\s*\^/.test(lines[i - 1])) i -= 3;
+  const shown = lines.slice(i < 0 ? -12 : Math.max(0, i)).slice(0, 12), end = shown.findIndex((l) => /^Node\.js v/.test(l)); // what follows is the next start
+  return (end < 0 ? shown : shown.slice(0, end + 1)).join('\n');
+};
+
