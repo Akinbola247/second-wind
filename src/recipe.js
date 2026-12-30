@@ -128,3 +128,17 @@ door.on('upgrade', (q, a, head) => { const b = net.connect({ port: to(q.url, tru
 door.listen(${FRONT});`.replaceAll('\\\\', '\\'), 'FRONT'] : []);
 const frontLines = (r) => (door(r) ? ['pkill -f front.cjs; setsid node "$ROOT/front.cjs" >> "$HOME/app.log" 2>&1 < /dev/null &'] : []);
 
+/** Packages with C or C++ parts, built from source with the tools of their time. */
+function nativeLines(r) {
+  if (!r.native.length) return [];
+  const old = major(r.node) < 16, dir = old ? 'pypy2.7-v7.3.17-linux64' : 'python';
+  return ['', `echo "-- compiled packages: ${r.native.join(', ')}"`,
+    'command -v g++ >/dev/null && command -v make >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq build-essential >/dev/null; }',
+    old ? 'curl -fsSL https://downloads.python.org/pypy/pypy2.7-v7.3.17-linux64.tar.bz2 | tar xj -C "$ROOT"'
+      : 'curl -fsSL https://github.com/astral-sh/python-build-standalone/releases/download/20240814/cpython-3.11.9+20240814-x86_64-unknown-linux-gnu-install_only.tar.gz | tar xz -C "$ROOT"',
+    ...(major(r.node) < 6 ? ['# this Node no longer trusts today\'s certificates, so it is given its own source instead of fetching it', `mkdir -p "$ROOT/node-src" && curl -fsSL https://nodejs.org/dist/v${r.node}/node-v${r.node}.tar.gz | tar xz -C "$ROOT/node-src" --strip-components=1`] : []),
+    // Compilers have grown stricter since. These flags ask for the older rules.
+    `(export npm_config_python="$ROOT/${dir}/bin/${old ? 'pypy' : 'python3'}" PYTHON="$ROOT/${dir}/bin/${old ? 'pypy' : 'python3'}" CFLAGS="-std=gnu11 -w -fpermissive" CXXFLAGS="${major(r.node) >= 16 ? '' : major(r.node) >= 10 ? '-std=gnu++14 ' : '-std=gnu++11 '}-w -fpermissive" JOBS=4 npm_config_jobs=4 npm_config_unsafe_perm=true${major(r.node) < 6 ? ' npm_config_nodedir="$ROOT/node-src"' : ''}`,
+    `for p in ${r.native.map(q).join(' ')}; do old npm rebuild "$p" > "$ROOT/native.log" 2>&1 || { echo "could not compile $p"; grep -iE "error" "$ROOT/native.log" | head -12; tail -n 15 "$ROOT/native.log"; grep -q node-waf "$ROOT/native.log" && echo "HINT: this version of $p is built with node-waf, which is gone since Node 0.8. Take the first version of $p from later in 2012 or 2013 through add, and leave it out of native if it has a JavaScript fallback."; exit 1; }; done)`];
+}
+
