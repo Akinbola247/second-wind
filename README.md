@@ -93,3 +93,59 @@ Every row is a real run on Sprites, recorded at the live link with its script an
 
 Some projects failed first and came back later. BrowserQuest, openbadges-backpack, Simblin, react-hooks-todo-app and the Ruby projects failed on gaps in Second Wind, which were then fixed. CodiMD was turned down by a rule that counted files the app rewrites by itself. The first runs of meanjs/mean and Flask-MongoDB-Project were cut off, one by a change we made to the lab and one by the daily limit of the free models.
 
+## How it works
+
+```
+        you                     sw-keeper (Sprite)                 sw-lab (Sprite)
+  ┌────────────┐   repo    ┌──────────────────────────┐  exec  ┌────────────────────────┐
+  │  browser   │ ────────▶ │ agent, browser, web page │ ─────▶ │ blank before each try  │
+  └────────────┘           │ holds no keys            │  wipe  │ old runtime, database  │
+        ▲                  └────────────┬─────────────┘ ─────▶ │ the project itself     │
+        │                               │ connector            └───────────┬────────────┘
+        │                               ▼                                  │
+        │                        models (OpenRouter)                       │
+        └───────────────────── live link to the revived app ◀──────────────┘
+```
+
+1. **Survey.** Plain code reads the project: when its code last changed, which language version its author wrote down, which packages it loads, which ports and databases it uses, and which files its pages ask for.
+2. **Inspection.** Plain code writes a first recipe and repairs faults that need no judgement. [What it knows](#what-plain-code-already-knows) is listed below. For many projects this recipe already opens the app.
+3. **Agent.** It has four tools: `look` (run a command on the lab), `trial` (test an idea on the machine as it stands), `attempt` (a full recipe plus a check) and `give_up`. An attempt wipes the lab, replays the recipe and runs the check. The agent gets the real error back and tries again, up to ten times.
+4. **Proof.** The control run on the untouched project, one more wipe, then `recover.sh` and the browser check.
+
+### What plain code already knows
+
+| | Language versions | Packages | Also handled |
+| --- | --- | --- | --- |
+| **Node** | 0.10 to 24 | npm as it was on the day the code last changed, or the lock file (npm, yarn, pnpm) | C++ parts compiled for that Node, packages deleted from npm fetched from their source, missing `package.json`, files imported in the wrong letter case, unbuilt Sass and Less, several processes, and labels such as `react@next` read as they were that day |
+| **Python** | 2.7, 3.5 to 3.13 | PyPI as it was on that day | packages with C parts taken ready built, projects that never listed their packages, Django (`syncdb`, South and `migrate`), Flask, Bottle, web.py |
+| **Ruby** | 1.9.3 to 3.4 | `Gemfile.lock`, or RubyGems as it was on that day | gems withdrawn since, dead `git://` addresses, gems with C parts compiled with older rules, Rails from 3.0, Sinatra, apps without a Gemfile |
+| **PHP** | 5.4 to 8.4 | `composer.lock`, or Packagist as it was on that day | `mysql_connect` and `mcrypt`, `.htaccess` rewrite rules, Laravel from 3, CodeIgniter, plain PHP |
+
+Databases, picked by date and started empty: MongoDB (2.6 to 7), PostgreSQL (9.6 to 16), MySQL (5.6, 5.7, or today's MariaDB) and Redis. If the project ships its tables as SQL, migrations or a Rails schema, they are loaded.
+
+A small **front door** sits before the app when it needs one. It joins several ports behind one address, serves pages the author left to a separate web server, and tells apps that only trust `localhost` that they are on it.
+
+### Why it needs Sprites
+
+- **Wiping is cheap.** Restoring a checkpoint usually takes about two seconds, so every single attempt can start from blank.
+- **Unknown code stays contained.** Old packages run on a Sprite with no credentials, which can only reach package registries, source hosts and a few script CDNs ([lab-policy.json](scripts/lab-policy.json)).
+- **No keys anywhere.** The keeper reaches models and GitHub through Sprites connectors, and controls the lab through service grants limited to `exec`, `restore` and the app's port.
+- **It can sit there.** Both Sprites sleep when idle and wake on a visit, so a revived demo doesn't need a server running all month.
+
+### Code map
+
+| File | Job |
+| --- | --- |
+| [src/pipeline.js](src/pipeline.js) | One rescue from start to finish, and the proof |
+| [src/agent.js](src/agent.js) | The agent loop, its tools and instructions |
+| [src/check.js](src/check.js) | Runs and grades browser checks |
+| [src/recipe.js](src/recipe.js) | Validates a recipe and writes `recover.sh` |
+| [src/survey.mjs](src/survey.mjs), [src/forensics.js](src/forensics.js) | Reading the project, the first recipe for Node, and repairs that need no AI |
+| [src/python.js](src/python.js), [src/ruby.js](src/ruby.js), [src/php.js](src/php.js) | The same for the other languages: which version, which packages, how it starts |
+| [src/services.js](src/services.js) | Databases of the right age |
+| [src/lab.js](src/lab.js) | Wiping and running things on the lab Sprite |
+| [src/model.js](src/model.js) | Races free models and moves on when one is busy |
+| [src/fence.js](src/fence.js) | Keeps the test browser away from internal addresses, so a hostile page can't use the connectors |
+| [src/github.js](src/github.js) | Repo lookup, forks and pull requests |
+| [src/server.js](src/server.js), [public/](public/) | The web page and its API. [public/words.js](public/words.js) turns raw results into plain sentences |
+
