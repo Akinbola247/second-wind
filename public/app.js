@@ -15,6 +15,9 @@ let state = null, view = '', skew = 0, ask = { repo: '', code: '', step: 'repo' 
 const jobs = new Map(), watching = new Set(); // full jobs by id; ids whose run was seen going, so its end is shown before the result
 const here = () => /^#([a-f0-9]{10})$/.exec(location.hash)?.[1] || '';
 const go = (id) => { location.hash = id; };
+const who = () => /^#@([A-Za-z0-9-]{1,39})$/.exec(location.hash)?.[1] || '';
+// The visitor's GitHub name, kept in their own browser only.
+const me = { get: () => { try { return JSON.parse(localStorage.getItem('me')); } catch { return null; } }, set: (v) => { try { v ? localStorage.setItem('me', JSON.stringify(v)) : localStorage.removeItem('me'); } catch { /* storage is off */ } } };
 const seconds = (n) => `${n} second${n === 1 ? '' : 's'}`;
 const shot = (j) => `/shots/${j.id}-alive.jpg?${encodeURIComponent(j.proof?.at || '')}`; // a new proof takes a new picture
 
@@ -23,7 +26,7 @@ const BLADE = 'M32 32 46 6C30 0 8 8 8 22c0 8 10 10 24 10z';
 const logo = () => [art('0 0 64 64', `<g stroke="#1b1c19" stroke-width="5" stroke-linejoin="round"><path fill="#b9bbb5" d="${BLADE}"/><path fill="#ffcf26" transform="rotate(180 32 32)" d="${BLADE}"/></g>`),
   el('span', {}, [...'Second Wind'].map((c, i) => (c === ' ' ? ' ' : el('span', { style: `font-stretch:${50 + i * 10}%;font-weight:${700 + i * 20}` }, c))))];
 const bar = (home) => el('header', { class: 'bar wrap' }, el('a', { class: 'mark', href: '#', 'aria-label': 'Second Wind, home' }, logo()),
-  el('nav', { 'aria-label': 'Page' }, home ? [el('a', { href: '#projects' }, 'Projects'), el('a', { href: '#proof', class: 'far' }, 'How it\'s proven')] : el('a', { href: '#' }, 'All projects')));
+  el('nav', { 'aria-label': 'Page' }, me.get() && !who() && el('a', { href: '#@' + me.get().login }, 'Yours'), home ? [el('a', { href: '#projects' }, 'Projects'), el('a', { href: '#proof', class: 'far' }, 'How it\'s proven')] : el('a', { href: '#' }, 'All projects')));
 
 async function bringBack(j, button) {
   if (button) { button.disabled = true; button.textContent = 'Starting'; }
@@ -43,23 +46,28 @@ const rank = (j) => (j.live ? -1 : (FIRST.indexOf(j.repo.full.split('/')[1]) + 1
 
 function askForm(again) {
   const err = el('p', { class: 'err', role: 'alert' }), first = ask.step === 'repo';
-  const input = first ? el('input', { id: 'ask', name: 'repo', type: 'text', inputmode: 'url', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: 'github.com/you/old-project', value: ask.repo, required: true })
+  const input = first ? el('input', { id: 'ask', name: 'repo', type: 'text', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: 'your-name or owner/project', value: ask.repo, required: true, oninput: () => shape() })
     : el('input', { id: 'ask', name: 'code', type: 'password', autocomplete: 'off', required: true });
-  const button = el('button', { class: 'btn main' }, first ? 'Revive it' : 'Start the rescue');
+  const button = el('button', { class: 'btn main' }, first ? 'Find my projects' : 'Start the rescue');
+  // One box for both: a name finds that person's projects, an address goes straight to one.
+  const name = () => /^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/|@)?([A-Za-z0-9-]{1,39})\/?$/i.exec(input.value.trim())?.[1], idle = () => (!first ? 'Start the rescue' : !input.value.trim() || name() ? 'Find my projects' : 'Revive it');
+  const tick = first && state.canPr && el('label', { class: 'tick' }, el('input', { type: 'checkbox', checked: !!ask.pr, onchange: (e) => { ask.pr = e.target.checked; } }), el('span', {}, 'If it works, send the owner a pull request with the fix (needs an access code)'));
+  const shape = () => { button.textContent = idle(); if (tick) tick.hidden = idle() !== 'Revive it'; }; if (first) shape();
   const enter = () => { ask.step = 'code'; again(); };
   const send = async (code) => {
     button.disabled = true; button.textContent = 'Starting';
     try { const { id, known } = await api('/api/jobs', { repo: ask.repo, code, pr: !!(code && ask.pr) }); ask = { repo: '', code, step: 'repo' }; if (!known) watching.add(id); view = ''; state = await api('/api/state'); go(id); }
-    catch (e) { button.disabled = false; button.textContent = first ? 'Revive it' : 'Start the rescue'; err.replaceChildren(e.message); if (/access code/.test(e.message)) { ask.code = ''; if (first) err.append(' ', el('button', { type: 'button', class: 'link', onclick: enter }, 'Enter a code')); } }
+    catch (e) { button.disabled = false; button.textContent = idle(); err.replaceChildren(e.message); if (/access code/.test(e.message)) { ask.code = ''; if (first) err.append(' ', el('button', { type: 'button', class: 'link', onclick: enter }, 'Enter a code')); } }
   };
   return el('form', { class: 'ask', onsubmit: (ev) => {
     ev.preventDefault(); err.textContent = ''; const v = input.value.trim();
     if (!first) return send(v);
-    if (!/^(https?:\/\/)?(www\.)?(github\.com\/)?[\w.-]+\/[\w.-]+/i.test(v)) { err.textContent = 'That doesn\'t look like a GitHub address. It should end in owner/project.'; input.focus(); return; }
+    if (name()) return go('@' + name());
+    if (!/^(https?:\/\/)?(www\.)?(github\.com\/)?[\w.-]+\/[\w.-]+/i.test(v)) { err.textContent = 'That doesn\'t look like a GitHub address. Type your GitHub name, or an address that ends in owner/project.'; input.focus(); return; }
     ask.repo = v; if (ask.pr && !ask.code) return enter();
     send(ask.code);
-  } }, el('label', { for: 'ask' }, first ? 'GitHub repo' : `Access code for ${ask.repo.replace(/^(https?:\/\/)?(www\.)?github\.com\//i, '')}`), el('div', { class: 'field' }, input, button), err,
-  first && state.canPr && el('label', { class: 'tick' }, el('input', { type: 'checkbox', checked: !!ask.pr, onchange: (e) => { ask.pr = e.target.checked; } }), el('span', {}, 'If it works, send the owner a pull request with the fix (needs an access code)')),
+  } }, el('label', { for: 'ask' }, first ? 'Your GitHub name, or one repo' : `Access code for ${ask.repo.replace(/^(https?:\/\/)?(www\.)?github\.com\//i, '')}`), el('div', { class: 'field' }, input, button), err,
+  tick,
   !first && el('p', { class: 'small' }, ask.pr ? 'Pull requests go out from our GitHub account, so sending one needs a code. ' : 'A code lifts the daily limits. ', el('button', { type: 'button', class: 'link', onclick: () => { ask.step = 'repo'; ask.pr = false; again(); } }, 'Go back')));
 }
 
@@ -83,7 +91,7 @@ function home() {
   const hero = back.find((j) => j.repo.full.endsWith(`/${FIRST[0]}`)) || back[0], old = hero, slot = el('div', {});
   const again = () => { slot.replaceChildren(askForm(again)); slot.querySelector('input').focus(); };
   slot.append(askForm(again));
-  const split = el('div', { class: `split wrap ${hero ? '' : 'alone'}` }, el('div', { class: 'col' }, el('h1', {}, 'Get your dead side project running again'), el('p', { class: 'lede' }, 'Paste a Node, Python, Ruby or PHP web project from years ago. An agent rebuilds the software it was written for, repairs it, and gives you a working link.'), slot,
+  const split = el('div', { class: `split wrap ${hero ? '' : 'alone'}` }, el('div', { class: 'col' }, el('h1', {}, 'Get your dead side project running again'), el('p', { class: 'lede' }, 'Your agent finds the web projects you left behind on GitHub, rebuilds the software they were written for, and gives you working links.'), slot,
     old && el('p', {}, 'No old project handy? ', el('button', { class: 'link', onclick: (e) => bringBack(old, e.currentTarget) }, `Watch ${short(old.repo.full)}, from ${old.codeDate.slice(0, 4)}, come back`), ` in about ${old.proof.seconds} seconds.`)));
   if (hero) { const place = el('div', { class: 'cut' }); split.append(place); load(hero.id).then((j) => place.replaceWith(compare(j))).catch(() => {}); }
   const names = (list) => list.flatMap((j, i) => [i && (i === list.length - 1 ? ' and ' : ', '), el('a', { class: 'strong', href: '#' + j.id }, short(j.repo.full))]).filter(Boolean);
@@ -97,6 +105,42 @@ function home() {
     el('section', { class: 'dark' }, el('div', { class: 'wrap band leave' }, el('h2', {}, 'You leave with three things'), el('dl', {},
       [['A link that opens', 'Send it to whoever asked about that project on your CV.'], ['recover.sh', 'One readable script that rebuilds the project on any blank 64-bit Linux machine.'], ['Every edit, listed', 'Most projects need few or none. Repairs stay small: the agent can\'t rewrite your code.']].map(([t, d]) => el('div', {}, el('dt', {}, t), el('dd', {}, d))))),
     el('footer', { class: 'wrap foot' }, el('p', {}, el('a', { href: 'https://github.com/Akinbola247/second-wind' }, 'Read the code on GitHub'), '. ', 'For public GitHub repos of Node, Python, Ruby and PHP web projects. Runs on two ', el('a', { href: 'https://fly.io/sprites' }, 'Fly.io Sprites'), ': one that thinks and holds no keys, and one that is wiped before every attempt.')))];
+}
+
+/* One person's old projects */
+const found = new Map(); // answers by lower-case name
+// What the search picked, then anything of theirs that was already submitted.
+const theirs = (p) => { const l = p.projects.map((x) => ({ ...x, job: jobOf(x.full) })); return [...l, ...projects().filter((j) => j.repo.full.toLowerCase().startsWith(`${p.login.toLowerCase()}/`) && !l.some((x) => x.job === j)).map((j) => ({ full: j.repo.full, date: j.codeDate || j.repo.date, about: '', kind: '', stack: [], signs: [], job: j }))]; };
+const jobOf = (full) => projects().find((j) => j.repo.full.toLowerCase() === full.toLowerCase());
+function personPage(p) {
+  const name = p.name.split(/\s+/)[0] || p.login, mine = theirs(p), back = mine.filter((x) => x.job?.status === 'revived').length, n = mine.length;
+  const say1 = (x) => [`${x.kind ? `${[x.kind, ...x.stack].join(', ')}. ` : ''}Last touched ${monthYear(x.date)}.`, x.signs.length ? `${cap(x.signs[0])}.` : ''].filter(Boolean).join(' ');
+  const act = (x, main) => {
+    const s = x.job?.status, err = el('span', { class: 'err', role: 'alert' });
+    if (s === 'revived') return el('a', { class: 'btn sun', href: '#' + x.job.id }, 'See it running');
+    if (['queued', 'running'].includes(s)) return el('a', { class: 'btn', href: '#' + x.job.id }, x.job.waitUntil ? 'Waiting its turn' : 'Watch the rescue');
+    const b = el('button', { class: `btn ${main ? 'main' : ''}`, 'aria-label': `Revive ${short(x.full)}`, onclick: async () => {
+      b.disabled = true; b.textContent = 'Starting'; err.textContent = '';
+      try { const { id, known } = await api('/api/jobs', { repo: x.full, code: ask.code }); if (!known) watching.add(id); state = await api('/api/state'); go(id); } catch (e) { b.disabled = false; b.textContent = 'Revive it'; err.textContent = e.message; }
+    } }, s ? 'Try again' : 'Revive it');
+    return el('span', { class: 'act' }, b, err);
+  };
+  const next = mine.find((x) => !x.job), rest = mine.filter((x) => x !== next);
+  const top = el('div', { class: 'col' }, el('p', { class: 'strong' }, el('a', { href: `https://github.com/${p.login}` }, `github.com/${p.login}`)),
+    el('h1', {}, n ? `Hi ${name}. You left ${n === 1 ? 'a project' : `${count(n)} projects`} behind` : `Hi ${name}. Nothing here needs saving`),
+    el('p', { class: 'lede' }, n ? `Your agent went through your ${p.repos} public repos and picked out the web projects you haven't touched for a while. The ones most likely to be broken come first.${back ? ` ${cap(count(back))} ${back === 1 ? 'is' : 'are'} already back.` : ''}` : p.repos ? `Your agent looked through your ${p.repos} public repos and found no web project in Node, Python, Ruby or PHP that has been left alone for six months.` : 'There are no public repos of your own on this account yet.'),
+    el('div', { class: 'row', style: 'gap:8px 24px' }, el('a', { class: 'strong', href: '#' }, 'Paste a repo instead'), me.get()?.login === p.login && el('button', { class: 'link', onclick: () => { me.set(null); go(''); } }, 'Forget my name')));
+  return [bar(), el('section', { class: `wrap ${next ? 'top' : 'top one'}` }, top, next && el('div', { class: 'pick' }, el('p', { class: 'strong' }, 'Start with this one'), el('h2', {}, short(next.full)), next.about && el('p', {}, next.about), el('p', {}, say1(next)), act(next, true))),
+    rest.length > 0 && el('section', { class: 'white' }, el('div', { class: 'wrap band col', style: 'gap:28px' }, el('h2', {}, next ? 'Then these' : 'Your projects'), el('ul', { class: 'mine' }, rest.map((x) => el('li', {}, el('div', {}, el('h3', {}, short(x.full)), el('p', {}, say1(x))), act(x)))), el('p', { class: 'small' }, 'You can start three rescues a day. Forks, plain HTML pages and other languages are left out.')))];
+}
+async function person(name) {
+  const key = name.toLowerCase(); let p = found.get(key);
+  if (!p) {
+    if (view !== 'seek' + key) { view = 'seek' + key; main.replaceChildren(bar(), el('section', { class: 'wrap top one' }, el('div', { class: 'col' }, el('h1', {}, `Looking through ${name}'s old projects`), el('p', { class: 'beat' }, 'Reading what each one was built with')))); say(`Looking through ${name}'s projects`); }
+    try { p = await api(`/api/people/${name}`); } catch (e) { if (who() === name) { view = 'lost' + key; lastScreen = '@' + key; main.replaceChildren(bar(), el('section', { class: 'wrap top one' }, el('div', { class: 'col' }, el('h1', {}, 'We couldn\'t look that up'), el('p', { class: 'lede' }, e.message), el('div', { class: 'row' }, el('a', { class: 'btn main', href: '#' }, 'Try another name'))))); } return; }
+    found.set(key, p); me.set({ login: p.login, name: p.name });
+  }
+  if (who() === name) paint();
 }
 
 /* While a rescue or a replay runs */
@@ -196,9 +240,10 @@ async function load(id) { const j = await api(`/api/jobs/${id}`); jobs.set(id, j
 function paint() {
   if (!state) return;
   document.body.classList.toggle('busy', !!state.busy);
-  const id = here(), j = id && jobs.get(id); let key, make, title = 'Second Wind: get your dead side project running again';
-  if (id && !j) return;
-  if (!id) { key = 'home' + JSON.stringify([state.jobs.map((x) => [x.id, x.status, x.live, x.proof?.seconds]), state.busy?.id]); make = home; if (view && lastScreen === 'home' && main.contains(document.activeElement) && document.activeElement.matches('input,button')) return; } // don't redraw under someone's hands
+  const id = here(), j = id && jobs.get(id), whose = who().toLowerCase(), p = found.get(whose); let key, make, title = 'Second Wind: get your dead side project running again';
+  if ((id && !j) || (whose && !p)) return;
+  if (whose) { key = '@' + whose + JSON.stringify(theirs(p).map((x) => x.job && [x.job.id, x.job.status, !!x.job.waitUntil])); make = () => personPage(p); title = `${p.login}'s old projects | Second Wind`; }
+  else if (!id) { key = 'home' + JSON.stringify([state.jobs.map((x) => [x.id, x.status, x.live, x.proof?.seconds]), state.busy?.id]); make = home; if (view && lastScreen === 'home' && main.contains(document.activeElement) && document.activeElement.matches('input,button')) return; } // don't redraw under someone's hands
   else {
     const going = ['queued', 'running'].includes(j.status) || (j.run && !j.run.finished) || state.busy?.id === id; if (going) watching.add(id);
     const screen = going || (watching.has(id) && j.run?.finished) ? 'rescue' : j.status === 'revived' ? 'revived' : 'not';
@@ -207,11 +252,11 @@ function paint() {
     make = () => ({ rescue, revived, not: notRevived })[screen](j); title = `${short(j.repo.full)}: ${screen === 'rescue' ? 'in progress' : screen === 'revived' ? 'alive' : 'not revived'} | Second Wind`;
   }
   if (key === view) { live?.(j); return; }
-  const parts = make(), screen = id || 'home', moved = lastScreen && lastScreen !== screen; live = parts.draw || null; view = key; main.replaceChildren(...parts.filter(Boolean)); document.title = title;
+  const parts = make(), screen = id || (whose ? '@' + whose : 'home'), moved = lastScreen && lastScreen !== screen; live = parts.draw || null; view = key; main.replaceChildren(...parts.filter(Boolean)); document.title = title;
   if (moved) { scrollTo(0, 0); main.focus({ preventScroll: true }); } lastScreen = screen;
 }
 async function tick() {
-  try { state = await api('/api/state'); if (state.now) skew = state.now - Date.now(); const id = here(); if (id) { try { await load(id); } catch (e) { if (/No such/.test(e.message)) { location.hash = ''; return; } throw e; } } paint(); }
+  try { state = await api('/api/state'); if (state.now) skew = state.now - Date.now(); const id = here(); if (id) { try { await load(id); } catch (e) { if (/No such/.test(e.message)) { location.hash = ''; return; } throw e; } } if (who() && !found.has(who().toLowerCase())) { if (!view.startsWith('seek') && !view.startsWith('lost' + who().toLowerCase())) await person(who()); return; } paint(); }
   catch { if (!view) main.replaceChildren(el('p', { class: 'wait' }, 'Can\'t reach the machine right now. Trying again.')); }
 }
 addEventListener('hashchange', async () => { if (/^#(projects|proof)$/.test(location.hash)) { if (lastScreen !== 'home') paint(); $(location.hash)?.scrollIntoView(); return; } paint(); await tick(); });
