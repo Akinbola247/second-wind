@@ -92,3 +92,11 @@ test('a slow model is raced, and a busy round is retried', async () => {
   let n = 0; const busy = async () => ({ status: 429, json: async () => (++n <= config.models.length ? { error: { message: 'busy' } } : { choices: [{ message: { content: 'ok' } }] }) });
   assert.equal((await chat([], [], { fetchImpl: busy, pauseMs: 5 })).message.content, 'ok');
 });
+test('mechanical faults are repaired without AI', async () => {
+  const f = mechanicalFixes({ root: '.', caseClash: [{ page: 'i.html', asks: 'scripts/todoEscape.js', actual: 'app/scripts/todoescape.js' }, { page: 'i.html', asks: 'x/a.js', actual: 'app/y/a.js' }] });
+  assert.equal(f.length, 1); assert.equal(f[0].sh, "ln -sf 'todoescape.js' 'app/scripts/todoEscape.js'");
+  const seen = []; const fx = async (u) => { seen.push(u); return { ok: !u.includes('gone') }; };
+  const s = await secureScripts(['http://code.jquery.com/j.js', 'http://gone.org/x.js', 'http://sprite.internal/x.js', 'http://127.0.0.1/x.js', "http://a.com/x.js';rm -rf /"], fx);
+  assert.deepEqual(seen, ['https://code.jquery.com/j.js', 'https://gone.org/x.js']);
+  assert.match(s[0].sh, /s#http:\/\/code\\\.jquery/);
+});
