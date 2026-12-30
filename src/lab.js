@@ -58,3 +58,14 @@ async function once(command, { timeoutMs, maxBytes }) {
   throw new Error(`lab exec failed: ${(r.err || r.out).slice(0, 300)}`);
 }
 
+/** One call may only be so long, so files travel in pieces. */
+export async function putFile(path, content) {
+  const b64 = Buffer.from(content).toString('base64'), part = `${path}.b64`;
+  for (let i = 0; i < b64.length || i === 0; i += 6000) {
+    const r = await once(`${i ? '' : `mkdir -p "$(dirname ${path})" && `}echo ${b64.slice(i, i + 6000)} ${i ? '>>' : '>'} ${part}`, { timeoutMs: 20_000, maxBytes: 2000 });
+    if (r.status !== 0) throw new Error(`could not write ${path}: ${r.stderr}`);
+  }
+  const r = await once(`base64 -di ${part} > ${path} && rm ${part}`, { timeoutMs: 20_000, maxBytes: 2000 });
+  if (r.status !== 0) throw new Error(`could not write ${path}: ${r.stderr}`);
+}
+
