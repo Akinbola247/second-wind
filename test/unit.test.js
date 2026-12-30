@@ -211,3 +211,8 @@ test('a Python project gets its driver, its tables and its own database without 
   assert.match(render(repo, r), /'python=2\.7' 'pip<20\.3' 'setuptools<58' 'wheel' 'mysql-python'/); assert.doesNotMatch(render(repo, r), /npm install/);
   assert.match(renderUntouched(repo, r), /python3 -m venv/); assert.doesNotMatch(renderUntouched(repo, r), /pypi-asof|micromamba|npm install/);
 });
+test('Django starts through manage.py and gets its tables the way its version did it', () => {
+  const dj = (over) => firstPython({ py: { ...PY, framework: 'django', manage: 'blog/manage.py', root: 'blog', requirements: ['blog/requirements.txt'], ...over } }, '2013-01-01').recipe;
+  assert.equal(dj({ listed: ['Django', 'South'] }).fixes[0].sh, 'old python manage.py syncdb --noinput --migrate || { echo "its migrations run in the wrong order, so the tables are made from its models instead"; old python manage.py syncdb --noinput --all && old python manage.py migrate --fake; }'); assert.equal(dj({ date: '2018-01-01', migrations: true }).fixes[0].sh, 'old python manage.py migrate --noinput');
+  assert.deepEqual(dj({}).requirements, ['requirements.txt']); assert.equal(dj({}).start, 'python manage.py runserver 0.0.0.0:8000 --noreload');
+});
