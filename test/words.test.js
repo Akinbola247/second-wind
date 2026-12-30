@@ -16,3 +16,10 @@ test('the headline counts honestly', () => {
   assert.equal(headline(10, 9), 'Nine of the ten projects we tried came back');
   assert.equal(headline(3, 3), 'All three projects we tried came back'); assert.equal(headline(2, 0), 'None of the two projects we tried came back');
 });
+test('both copies are told step by step, stopping where the untouched one failed', () => {
+  const c = copies({ ...job, control: { why: 'the server crashed 1 time(s) while the page was being used; step 5 {"see":"windnvd2a2"}: never became true; page text: x' } });
+  assert.deepEqual(c.left.map((x) => x.ok), [true, true, true, false, false]); assert.match(c.left.at(-1).text, /See that word: it never happened/);
+  assert.equal(c.right.length, 6); assert.ok(c.right.every((x) => x.ok));
+  assert.match(copies({ ...job, control: { why: 'It never answered a request' } }).left[0].text, /never showed a page/);
+  assert.match(copies({ ...job, control: { why: 'step 1 {"open":"/"}: HTTP 500' } }).left[0].text, /Open the page: only an error came back \(HTTP 500\)/);
+});
