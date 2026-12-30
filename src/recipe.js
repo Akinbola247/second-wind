@@ -82,3 +82,7 @@ const oneLine = (s) => String(s || '').replace(/[\r\n]+/g, ' ').slice(0, 160);
 const inApp = (d) => (d === '.' ? '"$ROOT/app"' : `"$ROOT/app"/${q(d)}`);
 const startLine = (start) => (/[;&|<>$`*]|^\w+=/.test(start) ? `exec bash -c ${q(start)}` : `exec ${start}`);
 const hostLines = (hosts) => (hosts.length ? ['', `echo "-- names from its docker setup: ${hosts.join(', ')}"`, `for h in ${hosts.join(' ')}; do grep -qw "$h" /etc/hosts || echo "127.0.0.1 $h" | sudo tee -a /etc/hosts >/dev/null; done`] : []);
+/** services.sh starts the databases. The build uses it to load schemas, and run.sh uses it at every start. */
+const serviceFile = (svc) => (svc.run.length ? ['printf \'#!/usr/bin/env bash\\nROOT=%q\\n\' "$ROOT" > "$ROOT/services.sh"', 'cat >> "$ROOT/services.sh" <<\'SERVICES\'', ...svc.run, 'SERVICES'] : []);
+const DB_ENV = 'export PGHOST=127.0.0.1 PGUSER=postgres MYSQL_HOST=127.0.0.1 MYSQL_UNIX_PORT=/tmp/mysql.sock USER="${USER:-$(id -un)}"';
+
