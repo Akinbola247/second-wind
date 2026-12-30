@@ -311,3 +311,7 @@ test('settings the author left as samples are not written over', () => {
   const f = firstRuby({ rb: { ...RB, db: { adapter: 'sqlite3' }, samples: [{ from: 'config/database.yml.example', to: 'config/database.yml' }] } }, '2016-02-29').recipe.fixes.map((x) => x.sh);
   assert.match(f[0], /^cp -n/); assert.ok(!f.some((x) => /printf/.test(x))); assert.match(firstRuby({ rb: { ...RB, db: { adapter: 'sqlite3' } } }, '2016-02-29').recipe.fixes[0].sh, /adapter: sqlite3/);
 });
+test('a gem withdrawn from RubyGems is replaced by the next version', async () => {
+  const fetchImpl = async (u) => ({ ok: true, text: async () => (u.endsWith('mimemagic') ? '---\n0.3.0 |x\n0.3.10 a:>= 0|x\n0.4.0 |x\n' : '---\n1.0.0 |x\n1.0.0-java |x\n') });
+  const { swaps, notes } = await gemCheck({ mimemagic: '0.3.5', rake: '1.0.0' }, { fetchImpl }); assert.deepEqual(swaps, [['mimemagic', '0.3.5', '0.3.10']]); assert.match(notes[0], /withdrawn/);
+});
