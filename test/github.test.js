@@ -37,3 +37,9 @@ test('an archived or closed project keeps the script in the fork and is never se
     assert.equal(hub.db.calls.includes('POST /repos/owner/old/pulls'), why === 'refused');
   }
 });
+test('running it again never makes a second one, even after the owner closed it', async () => {
+  const hub = fakeGithub({ repos: { 'owner/old': {} } }), a = await go(hub);
+  hub.db.pulls[0].state = 'closed'; const n = hub.writes().length, b = await go(hub, job({ id: 'cd' }), 'other');
+  assert.deepEqual([b.url, b.again, hub.db.pulls.length], [a.url, true, 1]);
+  assert.deepEqual(hub.writes().slice(n), ['POST /repos/owner/old/forks']); // answers with the fork that exists
+});
