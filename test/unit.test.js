@@ -150,3 +150,13 @@ test('old command output is cut down, recent results stay', () => {
   const m = Array.from({ length: 20 }, () => ({ role: 'tool', content: 'x'.repeat(5000) })), t = trim(m);
   assert.ok(t[0].content.length < 900); assert.equal(t[19].content.length, 5000);
 });
+test('the front door sends each request to its port', async () => {
+  const s = render(repo, { ...base, port: 45101, front: [{ path: '/api', port: 45102 }] }), file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sw-front-')), 'front.cjs');
+  fs.writeFileSync(file, /<<'FRONT'\n([\s\S]*?)\nFRONT/.exec(s)[1].replace('listen(8088)', 'listen(45103)'));
+  const up = [[45101, 'page'], [45102, 'api']].map(([p, t]) => http.createServer((q, a) => a.end(t)).on('upgrade', (q, a) => a.end(`HTTP/1.1 101 X\r\n\r\n${t}`)).listen(p, 'localhost'));
+  const door = spawn(process.execPath, [file]);
+  try {
+    const get = async (p) => { for (let i = 0; i < 40; i++) { try { return await (await fetch('http://localhost:45103' + p)).text(); } catch { await new Promise((r) => setTimeout(r, 50)); } } };
+    assert.equal(await get('/x'), 'page'); assert.equal(await get('/api/x'), 'api');
+  } finally { door.kill(); up.forEach((x) => x.close()); }
+});
