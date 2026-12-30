@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { nodeFor, normalise, render, renderUntouched, doorOf } from '../src/recipe.js';
+import { validate, gradeOf } from '../src/check.js';
+import { parseRepo, lookup } from '../src/github.js';
+import { firstRecipe, kindOf, readStart, sampleFix, mechanicalFixes, secureScripts, homeFix, styleFix, socketFix, dateCheck, sourceOf } from '../src/forensics.js';
+import { lastEvent, wipe, patient } from '../src/lab.js';
+import { pythonFor, firstPython, ASOF } from '../src/python.js';
+import { rubyFor, firstRuby, gemCheck, GEMS_ASOF } from '../src/ruby.js';
+import { phpFor, firstPhp, ROUTER, PACKAGES_ASOF } from '../src/php.js';
+import { schemaFix } from '../src/services.js';
+import { parseArgs, trim } from '../src/agent.js';
+import { plantedText } from '../src/pipeline.js';
+import { chat, NoAllowance } from '../src/model.js';
+import { config } from '../src/config.js';
+
+const repo = { full: 'a/b', sha: 'abcdef1234567', date: '2014-03-09' };
+const base = { node: '0.10.48', start: 'node server.js', port: 4000 };
+
+test('node version comes from the engine field, then the date', () => {
+  assert.equal(nodeFor('2017-10-23', ''), '8.17.0');
+  assert.equal(nodeFor('2015-09-18', '0.10.x'), '0.10.48');
+  assert.equal(nodeFor('2014-03-09', '>=0.10.0'), '0.10.48');
+  assert.equal(nodeFor('2019-01-01', '8'), '8.17.0');
+  assert.equal(nodeFor('2023-06-01', '7'), '8.17.0'); assert.equal(nodeFor('2016-12-01', '5.6.0'), '6.17.1'); assert.equal(nodeFor('2024-06-01', '>=14.0.0 <17.0.0'), '16.20.2');
+});
