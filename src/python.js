@@ -71,3 +71,21 @@ export function firstPython(s, repoDate, repoName = '') {
   why.push(`Packages as PyPI offered them on ${day(date, 3)}`);
   return { recipe: { python, node: null, before: day(date, 3), requirements: files, project: !files.length && !!p.project, native, databases, users, hosts: (s.hosts || []).filter((h) => h !== 'localhost'), add: loose.filter((n) => !table[plain(n)]), services, dir: root, fixes: setup, env, start, port, home: true }, why };
 }
+const day = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+
+/** PyPI as it was on a day: the same pages, without the files uploaded later. Runs only while the project is being rebuilt. */
+export const ASOF = `// PyPI as it was on a day. Usage: node pypi-asof.mjs DATE PORT
+import http from 'node:http';
+const [day, port] = process.argv.slice(2), esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+http.createServer(async (q, s) => {
+  const name = q.url.split('/').filter(Boolean).pop() || '';
+  try {
+    const r = await fetch('https://pypi.org/simple/' + name.toLowerCase().replace(/[-_.]+/g, '-') + '/', { headers: { accept: 'application/vnd.pypi.simple.v1+json' } });
+    if (!r.ok) { s.writeHead(r.status); return s.end(); }
+    const all = (await r.json()).files.filter((f) => !f.yanked); let files = all.filter((f) => f['upload-time'].slice(0, 10) <= day);
+    // Some projects only moved to PyPI later. Then their first upload is the closest there is.
+    if (!files.length && all.length) { const first = all.map((f) => f['upload-time']).sort()[0].slice(0, 10); files = all.filter((f) => f['upload-time'].slice(0, 10) === first); }
+    s.setHeader('content-type', 'text/html'); s.end('<!DOCTYPE html><html><body>' + files.map((f) => '<a href="' + esc(f.url) + (f.hashes.sha256 ? '#sha256=' + f.hashes.sha256 : '') + '"' + (f['requires-python'] ? ' data-requires-python="' + esc(f['requires-python']) + '"' : '') + '>' + esc(f.filename) + '</a><br>').join('\\n') + '</body></html>');
+  } catch (e) { s.writeHead(502); s.end(e.message); }
+}).listen(Number(port), '127.0.0.1');`;
+
