@@ -60,3 +60,7 @@ test('the picture shows the app, even when the check ends on raw data', { skip }
   const [app, both, raw] = await Promise.all([size('app', [{ open: '/draw' }, { see: '' }]), size('both', [{ open: '/draw' }, { open: '/raw.json' }, { see: '[' }]), size('raw', [{ open: '/raw.json' }, { see: '[' }])]);
   assert.ok(both.equals(app)); assert.ok(!both.equals(raw));
 });
+test('a stylesheet that is really the home page is noticed', { skip }, async () => {
+  assert.deepEqual((await run([{ open: '/undressed' }, { see: 'hi' }])).bare, ['/gone.css']);
+  assert.deepEqual((await run([{ open: '/' }, { see: 'Notes' }])).bare, []);
+});
