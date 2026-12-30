@@ -192,3 +192,10 @@ test('sample settings are copied into place, for the control as well', () => {
   assert.equal(f.sh, "cp -n 'lib/local-dist.js' 'lib/local.js'"); assert.equal(f.setup, true);
 });
 test('padded field names from a model are tidied', () => { assert.deepEqual(parseArgs('{" recipe ":{"start ":"node a.js"}}'), { recipe: { start: 'node a.js' } }); });
+
+const PY = { requirements: [], listed: [], imports: [], modules: [], ports: [], date: '2013-08-07', root: '.' };
+test('recipe fields a model put beside the recipe are moved into it', () => {
+  const a = parseArgs('{"recipe":{"start":"npm start","port":3000},"fixes":[{"why":"w","sh":"true"}],"check":{"name":"n","steps":[]}}');
+  assert.deepEqual(a.recipe.fixes, [{ why: 'w', sh: 'true' }]); assert.equal('fixes' in a, false); assert.equal(a.check.name, 'n');
+  assert.deepEqual(parseArgs({ recipe: { fixes: [] }, fixes: [1] }).recipe.fixes, []);
+});
