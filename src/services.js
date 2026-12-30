@@ -54,3 +54,10 @@ export function serviceLines(services, { databases = [], users = [] } = {}) {
   return { install, run };
 }
 
+/** The project's own table definitions, loaded into the database its settings name. Only when it is clear which file and which database. */
+export function schemaFix(s, services, databases, root = '.') {
+  const f = s.schema, engine = services.some((x) => x.startsWith('mysql')) ? 'mysql' : services.some((x) => x.startsWith('postgres')) ? 'postgres' : null;
+  if (!f || !engine || !/^[\w./ -]+$/.test(f.file) || (f.mysql && engine === 'postgres') || (databases.length !== 1 && !f.own)) return [];
+  const file = `'${root === '.' ? f.file : f.file.startsWith(root + '/') ? f.file.slice(root.length + 1) : '../'.repeat(root.split('/').length) + f.file}'`, db = databases.length === 1 ? ` ${databases[0]}` : '';
+  return [{ why: `Its tables are described in ${f.file.split('/').pop()}, so that is loaded first`, sh: engine === 'mysql' ? `mariadb -h 127.0.0.1${db} < ${file}` : `psql -q -v ON_ERROR_STOP=1${db} -f ${file}`, setup: true }];
+}
