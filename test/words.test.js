@@ -79,6 +79,23 @@ test('what it needed follows the final recipe, not the first guess', () => {
   assert.match(f['One repair'], /a\.js\.$/);
   assert.equal(facts(job).filter(([t]) => /MongoDB/.test(t)).length, 1);
 });
+test('a page that only opens is described without repeating itself', () => {
+  const j = {
+    status: 'partial',
+    proof: { grade: 'opens' },
+    story: [
+      { k: 'clue', text: 'It is a Create React App project, so it starts the way its author started it: react-scripts start' },
+      { k: 'clue', text: 'Package versions come from the repo itself' },
+    ],
+  };
+  const [tool, versions] = facts(j);
+  assert.deepEqual(tool, [
+    'Create React App, started its own way',
+    'Its author ran it with "react-scripts start", so the rescue does too.',
+  ]);
+  assert.match(versions[1], /exact enough/);
+  assert.equal(meaning(j), 'It opened and stayed up, but nothing on it was tried.');
+});
 test('edits separate added files from changed ones', () => {
   assert.equal(edits({ changed: [] }), 'None of its own files were changed.');
   assert.equal(edits({ changed: ['?? a.css'] }), 'One file was added. None of its own were changed.');
