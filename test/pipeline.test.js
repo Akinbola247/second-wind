@@ -55,3 +55,8 @@ test('the log keeps the error, not the restart after it', () => {
   assert.match(npmFailure('install exit 1\nnpm error code ETARGET'), /ETARGET/); assert.equal(npmFailure('install exit 0'), '');
   assert.match(npmFailure('install exit 18\nYour Ruby version is 4.0.7, but your Gemfile specified 2.2.4'), /^\$ bundle install\nYour Ruby/); assert.match(npmFailure('install exit 1\nERROR: No matching distribution found for x'), /^\$ pip install\nERROR/);
 });
+test('an app that lost its styles is sent back once', async () => {
+  const w = world({ checks: [hard], outcome: (c, u) => !u, bare: true }); await w.run();
+  assert.equal(w.job.status, 'revived'); assert.equal(w.job.attempts, 2); assert.deepEqual(w.job.proof.bare, []);
+  assert.ok(w.seen.events.some((e) => /lost its styles/.test(e[1])));
+});
