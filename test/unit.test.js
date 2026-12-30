@@ -315,3 +315,10 @@ test('a gem withdrawn from RubyGems is replaced by the next version', async () =
   const fetchImpl = async (u) => ({ ok: true, text: async () => (u.endsWith('mimemagic') ? '---\n0.3.0 |x\n0.3.10 a:>= 0|x\n0.4.0 |x\n' : '---\n1.0.0 |x\n1.0.0-java |x\n') });
   const { swaps, notes } = await gemCheck({ mimemagic: '0.3.5', rake: '1.0.0' }, { fetchImpl }); assert.deepEqual(swaps, [['mimemagic', '0.3.5', '0.3.10']]); assert.match(notes[0], /withdrawn/);
 });
+test('RubyGems answers as it was on a day, in the format old bundlers read', async () => {
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sw-gems-')), 'a.mjs');
+  fs.writeFileSync(f, `globalThis.fetch = async () => ({ ok: true, text: async () => '---\\n1.0 rack:>= 0.9&< 2|checksum:a,created_at:2010-01-01T0\\n2.0 |checksum:b,created_at:2015-01-01T0\\n1.0-java |checksum:c,created_at:2010-01-01T0\\n' });\n${GEMS_ASOF.replace("import http from 'node:http';", "const http = (await import('node:http')).default;")}`);
+  const c = spawn('node', [f, '2012-01-01', '45131'], { stdio: 'ignore' }); let got;
+  try { for (let i = 0; i < 40 && !got; i++) { try { got = await new Promise((ok, no) => http.get('http://127.0.0.1:45131/api/v1/dependencies?gems=x', (r) => { const b = []; r.on('data', (d) => b.push(d)); r.on('end', () => ok(Buffer.concat(b))); }).on('error', no)); } catch { await new Promise((ok) => setTimeout(ok, 100)); } } } finally { c.kill(); }
+  assert.equal(got.toString('latin1'), '\x04\b[\x06{\t:\tname"\x06x:\x0bnumber"\b1.0:\rplatform"\truby:\x11dependencies[\x06[\x07"\track"\x10>= 0.9, < 2');
+});
