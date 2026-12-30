@@ -293,3 +293,9 @@ test('when the daily allowance is gone, nobody is asked twice', async () => {
   let n = 0; const e = await chat([], [], { pauseMs: 1, fetchImpl: async () => { n++; return { status: 429, json: async () => ({ error: { message: 'Rate limit exceeded: free-models-per-day-high-balance. ' } }) }; } }).catch((x) => x);
   assert.ok(e instanceof NoAllowance); assert.equal(n, 1); assert.ok(e.until > Date.now() && e.until - Date.now() < 25 * 3600_000);
 });
+
+const RB = { root: '.', gems: ['rails', 'pg'], production: [], locked: { rails: '4.0.13', pg: '0.18.4' }, hasLock: true, samples: [], rakefile: true, config: true, migrates: true, schema: 'schema', seeds: true, web: true, date: '2016-04-29', db: { file: 'config/database.yml', adapter: 'postgresql', database: 'todo' } };
+test('the Ruby version: what is written down, then the date, never newer than its Rails can take', () => {
+  assert.equal(rubyFor('2016-02-29', { hint: '2.2.4' }), '2.2.10'); assert.equal(rubyFor('2011-01-01', { hint: '1.8.7' }), '1.9.3-p551'); assert.equal(rubyFor('2020-06-01'), '2.7.8');
+  assert.equal(rubyFor('2016-06-01', { rails: '3.0.10' }), '1.9.3-p551'); assert.equal(rubyFor('2018-06-01', { rails: '4.1.8' }), '2.3.8'); assert.equal(rubyFor('2012-01-01', { rails: '3.2.3' }), '1.9.3-p551');
+});
