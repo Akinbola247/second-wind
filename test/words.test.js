@@ -63,3 +63,10 @@ test('a Python project is described as one', () => {
 test('a log line that quotes an error does not hide the error itself', () => {
   assert.match(crashText('sage":"x","stack":"TypeError: x\\n at fresh"}\nlib/a.js:40\n  throw err;\n  ^\nTypeError: Cannot read x\n    at fresh (a.js:1)'), /^lib\/a\.js:40\n/);
 });
+
+test('a Ruby project is described as one', () => {
+  const j = { status: 'revived', recipe: { ruby: '1.9.3-p551', native: ['libpq-dev'], home: true, before: null, services: ['mysql@5.6.51'], fixes: [] }, story: [
+    { k: 'clue', text: 'Code last changed 2011-12-12, so Ruby 1.9.3' }, { k: 'clue', text: 'It is a Rails 3.0.10 app' }, { k: 'clue', text: 'Package versions come from its own Gemfile.lock' }, { k: 'clue', text: 'mimemagic 0.3.5 was withdrawn from RubyGems, so 0.3.10 takes its place' }] };
+  const names = facts(j).map(([n]) => n); assert.deepEqual(names.slice(0, 2), ['Ruby 1.9.3', 'Rails 3.0.10']); assert.ok(names.includes('mimemagic 0.3.10')); assert.ok(!names.some((n) => /libpq/.test(n)));
+  assert.match(crashText('$ bundle install\nYour Ruby version is 4.0.7, but your Gemfile specified 2.2.4\n\n$ start\n'), /but your Gemfile/);
+});
