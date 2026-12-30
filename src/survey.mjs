@@ -77,3 +77,14 @@ const at = (f) => path.join(root || '.', f);
 let pkg = null; try { pkg = JSON.parse(read(at('package.json'), 200000)); } catch { /* reported as missing */ }
 const told = own.filter((f) => /(^|\/)readme[\w.]*$/i.test(f)).slice(0, 6).flatMap((f) => [...read(f, 40000).matchAll(/\bnode\s+([\w./-]+)/g)].map((m) => m[1])); // what the instructions say to run
 const entry = [pkg?.main, /(?:^|\s)(?:node|nodemon|supervisor|forever|babel-node|ts-node)\s+([\w./-]+)/.exec(pkg?.scripts?.start || '')?.[1], 'server.js', 'app.js', 'index.js', 'web.js', 'main.js', 'bin/www', 'server/index.js', 'src/server.js', ...told].filter(Boolean).flatMap((f) => [f, f + '.js', f + '/index.js']).find((f) => fs.existsSync(at(f)) && fs.statSync(at(f)).isFile());
+// Settings the author asks every newcomer to copy into place: local-dist.js to local.js, config.json.example to config.json.
+const prose = own.filter((f) => /(^|\/)(readme|install|setup|getting.?started|contributing|dockerfile)[\w.-]*$|^bin\/|\.sh$|^\.travis\.yml$/i.test(f)).slice(0, 25).map((f) => read(f, 40000)).join('\n');
+const samples = own.filter((f) => (!front.test(f) || /(^|\/)config\//.test(f)) && !/(^|\/)(tests?|spec|examples?)\//i.test(f)).flatMap((f) => {
+  const b = path.basename(f), m = /^(.+?)[-._](?:example|sample|dist|template)(\.\w+)?$/i.exec(b); if (!m) return [];
+  const to = m[1] + (m[2] || ''), full = path.join(path.dirname(f), to); if (files.includes(full) || !/^[\w./-]+$/.test(f)) return [];
+  const wanted = to === '.env' ? !!(pkg?.dependencies?.dotenv || pkg?.devDependencies?.dotenv) || prose.includes(b) : prose.includes(b);
+  if (!wanted) return [];
+  const port = Number((/^\s*['"]?(?:PORT|port)['"]?\s*[:=]\s*['"]?(\d{4,5})\b/m.exec(read(f, 40000)) || [])[1]); // the app will listen where its settings say
+  return [{ from: f, to: full, ...(port ? { port } : {}) }];
+}).slice(0, 5);
+const runs = [...new Set([...Object.values(pkg?.scripts || {}).join(' ').matchAll(/(?:^|[\s(])(\.?\/?[\w-][\w./-]*)/g)].map((m) => m[1]))].filter((f) => f.includes('/') && fs.existsSync(at(f)) && fs.statSync(at(f)).isFile()).slice(0, 20);
