@@ -78,3 +78,9 @@ test('platform output and model output are parsed defensively', () => {
   assert.equal(lastEvent('nothing', 'exec'), null);
   assert.deepEqual(parseArgs('{"recipe":"{\\"node\\":\\"1\\"}"}').recipe, { node: '1' });
 });
+test('a rate-limited model is skipped', async () => {
+  const [a, b] = config.models; const seen = [];
+  const fetchImpl = async (_, o) => { const m = JSON.parse(o.body).model; seen.push(m); return { status: 200, json: async () => (m === a ? { error: { message: 'busy' } } : { choices: [{ message: { content: 'hi' } }] }) }; };
+  assert.equal((await chat([], [], { fetchImpl })).model, b);
+  assert.deepEqual(seen, [a, b]);
+});
