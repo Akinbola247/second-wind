@@ -88,3 +88,40 @@ const samples = own.filter((f) => (!front.test(f) || /(^|\/)config\//.test(f)) &
   return [{ from: f, to: full, ...(port ? { port } : {}) }];
 }).slice(0, 5);
 const runs = [...new Set([...Object.values(pkg?.scripts || {}).join(' ').matchAll(/(?:^|[\s(])(\.?\/?[\w-][\w./-]*)/g)].map((m) => m[1]))].filter((f) => f.includes('/') && fs.existsSync(at(f)) && fs.statSync(at(f)).isFile()).slice(0, 20);
+// Python: the same questions, asked of .py files.
+const py = (() => {
+  const src = own.filter((f) => /\.py$/i.test(f) && !/(^|\/)(tests?|docs?|examples?|migrations|site-packages|venv|env)\/|(^|\/)test_/i.test(f)).sort((a, b) => a.split('/').length - b.split('/').length).slice(0, 400);
+  if (!src.length) return null;
+  const text = new Map(src.map((f) => [f, read(f, 60000)])), all = [...text.values()].join('\n'), imports = new Set();
+  for (const m of all.matchAll(/^[ \t]*(?:from\s+([A-Za-z_]\w*)[\w.]*\s+import\b|import\s+([A-Za-z_][\w., \t]*))/gm)) for (const n of m[1] ? [m[1]] : m[2].split(',').map((x) => x.trim().split(/[\s.]/)[0])) if (n) imports.add(n);
+  for (const m of all.matchAll(/\bflask\.?ext\.(\w+)|\bfrom\s+flask\.?ext\s+import\s+(\w+)/g)) imports.add('flask_' + (m[1] || m[2])); // Flask's old way to name its extensions
+  imports.delete('flaskext');
+  const makesDb = src.find((f) => /^(init_?db|create_?db|db_?create|db_?init|setup_?db|create_tables|init_database|database_setup)\.py$/i.test(path.basename(f)) && /create_all|create table|executescript|init_db|create_tables|metadata\.create/i.test(text.get(f))) || null;
+  const top = (re) => own.filter((f) => re.test(path.basename(f)) && !/(^|\/)(docs?|tests?|examples?|node_modules)\//i.test(f)).sort((a, b) => a.split('/').length - b.split('/').length);
+  const manage = top(/^manage\.py$/).find((f) => /django/i.test(read(f))) || null;
+  const lists = own.filter((f) => /(^|\/)([\w-]*requirements?[\w-]*\.(txt|pip)|requirements\/\w+\.txt)$/i.test(f) && !/(test|docs?|ci|lint)[\w-]*\.(txt|pip)$|(^|\/)(tests?|docs?)\//i.test(f));
+  const order = [/(^|\/)requirements\.txt$/i, /(^|\/)requirements\/(dev|development|local|base|common)\.txt$/i, /(^|\/)requirements/i, /./];
+  const req = order.map((re) => lists.filter((f) => re.test(f)).sort((a, b) => a.split('/').length - b.split('/').length)[0]).find(Boolean);
+  const listed = lists.flatMap((f) => read(f, 30000).split('\n').map((l) => /^\s*([A-Za-z][\w.-]*)/.exec(l)?.[1]).filter(Boolean));
+  const project = ['pyproject.toml', 'setup.py'].map((n) => top(new RegExp('^' + n.replace('.', '\\.') + '$'))[0]).find(Boolean) || null;
+  if (project) for (const m of read(project, 40000).matchAll(/['"]([A-Za-z][\w.-]*)\s*(?:[=<>~!\[][^'"]*)?['"]/g)) listed.push(m[1]);
+  const pipfile = top(/^Pipfile$/)[0]; if (pipfile) for (const m of read(pipfile, 20000).matchAll(/^["']?([\w.-]+)["']?\s*=\s*["'{]/gm)) listed.push(m[1]);
+  const web = /^web:\s*(.+)$/m.exec(read(top(/^Procfile$/)[0] || ''))?.[1]?.trim() || null;
+  const runs = (f) => /__main__|\.run\(|serve_forever|\.listen\(/.test(text.get(f)) && /\b(app|application|web|server|socketio|bottle|uvicorn|cherrypy|ioloop|IOLoop|httpd|manager)\w*(\.\w+\(\))*\.(run|listen|start|quickstart|serve_forever)\(|\brun\(\s*(app|host|port|server|reloader)/.test(text.get(f));
+  const good = src.filter(runs), named = ['app.py', 'run.py', 'runserver.py', 'server.py', 'main.py', 'wsgi.py', 'application.py', 'index.py', 'web.py'];
+  const entry = good.find((f) => named.includes(path.basename(f))) || good[0] || src.find((f) => named.includes(path.basename(f))) || null;
+  const vHint = dig(/^\s*(?:python-)?([23](?:\.\d+)*)/, /^(runtime\.txt|\.python-version)$/) || dig(/python_version\s*=\s*["']([23][\d.]*)/, /^Pipfile$/) || dig(/^FROM\s+(?:\S*\/)?python:([23](?:\.\d+)*)/mi, /(^|\/)Dockerfile[\w.-]*$/i)
+    || dig(/^python\s*=\s*["'][~^>=]*([23]\.\d+)/m, /^pyproject\.toml$/) || dig(/python:\s*(?:\n\s*-\s*)?['"]?([23]\.\d+)/, /^\.travis\.yml$/);
+  const seen = []; for (const m of all.matchAll(/\bport['"]?\s*[=:,]\s*(?:int\()?(?:os\.environ(?:\.get)?\W*['"]\w+['"]\s*,\s*)?['"]?(\d{4,5})|\.listen\(\s*(\d{4,5})/gi)) seen.push(Number(m[1] || m[2]));
+  const settingsText = src.filter((f) => /settings|config|local/i.test(f)).slice(0, 20).map((f) => text.get(f)).join('\n');
+  const frame = /\b(flask|django|bottle|tornado|web|cherrypy|pyramid|falcon|fastapi|aiohttp|sanic|starlette|webapp2|klein|twisted|quart|dash|streamlit|gradio|BaseHTTPServer|http)\b/i;
+  const date = sh("git log -1 --format=%cs -- '*.py' '*requirements*.txt'").trim() || null;
+  const names = [...new Set([...all.matchAll(/['"]([A-Za-z_]\w*)\.(?:urls|settings|wsgi)\b|^\s*from\s+([A-Za-z_]\w*)(?:\.\w+)*\s+import/gm)].map((m) => m[1] || m[2]))];
+  return { date, makesDb, names, manage, requirements: req ? [req] : [], listed: [...new Set(listed)], project, entry, runs: !!good.length, web, hint: vHint, ports: [...new Set(seen)].slice(0, 6), imports: [...imports],
+    modules: [...new Set(src.flatMap((f) => [path.basename(f, '.py'), ...f.split('/').slice(0, -1)]))],
+    py2: /^[ \t]*print\s+["'\w]|^[ \t]*except\s+[\w.()]+\s*,\s*\w+\s*:|^[ \t]*(import|from)\s+(urllib2|ConfigParser|StringIO|Queue|httplib|cPickle|urlparse|Cookie|HTMLParser)\b|\bxrange\(|\.has_key\(|\.iteritems\(/m.test(all),
+    floor: /^\s*match\s+[\w.]+:\s*$/m.test(all) ? '3.10' : /:=/.test(all) ? '3.8' : /\bf["'][^"'\n]*\{/.test(all) ? '3.6' : /\basync\s+def\b/.test(all) ? '3.5' : null,
+    migrations: own.some((f) => /(^|\/)migrations\/0001_\w+\.py$/.test(f) && /migrations\.Migration/.test(read(f))), dbText: [settingsText.slice(0, 40000), ...all.split('\n').filter((l) => /dbn\s*=|:\/\/|create_engine|DATABASE|redis/i.test(l)).slice(0, 80)].join('\n').slice(0, 60000),
+    databases: [...new Set([...all.matchAll(/['"]NAME['"]\s*:\s*['"]([A-Za-z][\w-]*)['"]|dbn\s*=\s*['"]\w+['"][^)]*\bdb\s*=\s*['"]([\w-]+)/g)].map((m) => m[1] || m[2]))].slice(0, 4),
+    framework: [...imports].find((n) => frame.test(n) && n.length < 15) || null, root: path.dirname(manage || req || pipfile || project || entry || '.'), readable: Object.fromEntries([manage, entry, req, project, ...src.filter((f) => /(^|\/)(settings|config|models|views|urls|routes)[\w]*\.py$/.test(f))].filter(Boolean).slice(0, 9).map((f) => [f, read(f, 4000)])) };
+})();
