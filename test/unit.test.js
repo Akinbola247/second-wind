@@ -100,3 +100,12 @@ test('mechanical faults are repaired without AI', async () => {
   assert.deepEqual(seen, ['https://code.jquery.com/j.js', 'https://gone.org/x.js']);
   assert.match(s[0].sh, /s#http:\/\/code\\\.jquery/);
 });
+test('a page that calls the author\'s computer is pointed at its own address', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-home-')), f = path.join(dir, 'public', 'main.js');
+  fs.mkdirSync(path.dirname(f)); fs.writeFileSync(f, 'io.connect("http://localhost:3000"); get("http://127.0.0.1:3000/api"); live("http://localhost:35729/x")');
+  const [fix] = homeFix({ homeCalls: [{ file: 'public/main.js', port: 3000 }, { file: 'public/main.js', port: 35729 }], ports: [3000] }, 3000);
+  const sed = process.platform === 'darwin' ? fix.sh.replace('sed -i -E', "sed -i '' -E") : fix.sh;
+  execFileSync('bash', ['-c', sed], { cwd: dir });
+  assert.equal(fs.readFileSync(f, 'utf8'), 'io.connect(""); get("/api"); live("http://localhost:35729/x")');
+  assert.deepEqual(homeFix({ homeCalls: [], ports: [] }, 3000), []);
+});
