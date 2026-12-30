@@ -70,3 +70,20 @@ export const TOOLS = [
   { type: 'function', function: { name: 'give_up', description: 'Stop because the project cannot be revived, for example it depends on an outside service that is gone.', parameters: { type: 'object', required: ['reason'], properties: { reason: { type: 'string' } } } } },
 ];
 
+/** Some models pad field names with spaces, and the padded fields would be silently ignored. */
+const tidy = (v) => (Array.isArray(v) ? v.map(tidy) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k.trim(), tidy(x)])) : v);
+
+export function parseArgs(raw) {
+  if (raw && typeof raw === 'object') return gather(tidy(raw));
+  const t = String(raw || '').trim().replace(/^```(?:json)?|```$/g, '');
+  const j = JSON.parse(t);
+  for (const k of ['recipe', 'check']) if (typeof j[k] === 'string') j[k] = JSON.parse(j[k]);
+  return gather(tidy(j));
+}
+/** Some models put part of the recipe next to it instead of inside. Left there, a working fix would be dropped without a word. */
+function gather(a) {
+  if (!a.recipe || typeof a.recipe !== 'object') return a;
+  for (const k of Object.keys(recipeSchema.properties)) if (k in a && !(k in a.recipe)) { a.recipe[k] = a[k]; delete a[k]; }
+  return a;
+}
+
