@@ -1,10 +1,10 @@
 <h1><picture><source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.png"><img src="docs/logo-light.png" alt="Second Wind" height="64"></picture></h1>
 
-Give it an old web project that no longer runs: Node, Python, Ruby or PHP. An agent works out what the project needs, gets it going again, and hands you a live link and a script that rebuilds it from nothing.
+A personal agent for the projects you left behind. Give it your GitHub name and it finds your old web projects in Node, Python, Ruby and PHP. Pick one, and it works out what the project needs, gets it going again, and hands you a live link and a script that rebuilds it from nothing.
 
 **Live:** https://sw-keeper-bvher.sprites.app (press *Watch BrowserQuest, from 2012, come back*, and a dead project rebuilds itself in front of you)
 
-**Anyone can use it, with no account and no code.** Paste the address of an old public GitHub repo and press *Revive it*.
+**Anyone can use it, with no account and no code.** Type your GitHub name, or the address of any old public repo.
 
 Built for [Fly.io Hack-mas 2026](https://fly.io/hackmas/).
 
@@ -16,9 +16,10 @@ Coding agents can help, but they work on a machine full of leftovers and then te
 
 ## Try it
 
-1. **See one come back.** Press the *Watch* link on the home page. It wipes the machine and rebuilds a finished project from its script, usually in under a minute.
-2. **Bring your own.** Paste a repo and press *Revive it*. A rescue takes about ten minutes, and its page shows each step as it happens. Come back to the same address later if you don't want to wait.
-3. **Keep the result.** You get a live link, every edit that was made, a comparison with the untouched code, and `recover.sh`, which rebuilds the project on any blank 64-bit Linux machine.
+1. **Find yours.** Type your GitHub name. The agent goes through your public repos, picks out the web projects you haven't touched for six months, says what each was built with and what has probably broken it, and suggests where to start. Your name is remembered in your own browser only.
+2. **See one come back.** Press the *Watch* link on the home page. It wipes the machine and rebuilds a finished project from its script, usually in under a minute.
+3. **Revive one.** Press *Revive it* on your list, or paste any repo. A rescue takes about ten minutes, and its page shows each step as it happens. Come back to the same address later if you don't want to wait.
+4. **Keep the result.** You get a live link, every edit that was made, a comparison with the untouched code, and `recover.sh`, which rebuilds the project on any blank 64-bit Linux machine.
 
 The live site allows 3 new rescues a day for each visitor and 12 in all, for repos at least six months old. [Who can do what](#who-can-do-what) has the details.
 
@@ -146,6 +147,7 @@ A small **front door** sits before the app when it needs one. It joins several p
 
 | File | Job |
 | --- | --- |
+| [src/finder.js](src/finder.js) | Finds one person's old web projects from their public repos, without a model |
 | [src/pipeline.js](src/pipeline.js) | One rescue from start to finish, and the proof |
 | [src/agent.js](src/agent.js) | The agent loop, its tools and instructions |
 | [src/check.js](src/check.js) | Runs and grades browser checks |
@@ -167,7 +169,7 @@ You need a Fly.io account, `flyctl` 0.5.34 or later, Python 3, and an OpenRouter
 ACCESS_CODE=choose-something-long ./scripts/deploy.sh
 ```
 
-This creates two Sprites, the grants between them, the lab's network rules and a $3 monthly spend limit on each, then starts the page. It is safe to run again, and that has been tested; a first run on an empty account has not been tested from start to finish. On the very first run it stops after creating the Sprites if there is no connector yet; add one and rerun it.
+This creates two Sprites, the grants between them, the lab's network rules and a $10 monthly spend limit on each, then starts the page. It is safe to run again, and that has been tested; a first run on an empty account has not been tested from start to finish. On the very first run it stops after creating the Sprites if there is no connector yet; add one and rerun it.
 
 Settings, all optional: `ORG`, `KEEPER`, `LAB`, `FLY` (path to flyctl), `LAB_LIMIT`, `KEEPER_LIMIT`, `OPEN_RESCUES_A_DAY`, `PAID_USD_A_DAY`.
 
@@ -188,6 +190,7 @@ The free models share 1,000 calls a day, and a typical rescue takes about 16. Wh
 ### API
 
 ```sh
+curl $URL/api/people/$NAME               # that person's old web projects
 curl -X POST $URL/api/jobs -H 'content-type: application/json' \
   -d '{"repo":"https://github.com/you/old-thing"}'   # {"id":"..."}
 curl $URL/api/jobs/$ID                   # progress and result
@@ -228,7 +231,7 @@ npm test                          # browser tests are skipped if Chromium is mis
 CHROME_CHANNEL=chrome npm test    # use the Chrome you already have
 ```
 
-The 113 tests cover recipe validation, grading, the check runner in a real browser, what a hostile page can reach, wiping, the wording of the page, pull requests, visitor limits, the spending cap, and the rules for what may count as revived, using a fake lab and a fake GitHub. The results above come from real runs on Sprites.
+The 116 tests cover finding a person's projects, recipe validation, grading, the check runner in a real browser, what a hostile page can reach, wiping, the wording of the page, pull requests, visitor limits, the spending cap, and the rules for what may count as revived, using a fake lab and a fake GitHub. The results above come from real runs on Sprites.
 
 ## Limits
 
@@ -239,6 +242,7 @@ The 113 tests cover recipe validation, grading, the check runner in a real brows
 - One lab, so one job at a time and one live app at a time. Starting another project takes the previous one down until someone brings it back.
 - A revived app is a demo, not something to run in production: its packages are as old as it is. What visitors type into it is lost at the next wipe.
 - After a quiet spell the platform can take about two minutes to wipe the lab, so the first replay of the day may be slow. The page says so when it happens.
+- The search reads up to 45 of a person's repos and lists up to eight. It looks at the front folder only, so a web app deep inside a larger repo can be missed.
 - It uses free models, which are often busy and share a daily allowance. When that is used up, new rescues wait in line until it returns at 00:01 UTC and then start by themselves, unless paid models are switched on. Rebuilding a revived project needs no model, so that always works.
 
 ## Credits
