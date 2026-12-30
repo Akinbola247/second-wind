@@ -205,3 +205,18 @@ async function seen(p, sel, timeout) {
   return one;
 }
 
+/** Load a page the way a person would and report what they would get. */
+export async function visit(base, path, shot) {
+  const browser = await fenced(base);
+  const res = { ok: false, status: 0, broken: [] };
+  try {
+    const p = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    p.on('requestfailed', (r) => res.broken.length < 8 && res.broken.push(`${r.url().replace(base, '')} ${r.failure()?.errorText || ''}`));
+    try { res.status = (await p.goto(base + path, { waitUntil: 'load', timeout: 25_000 }))?.status() || 0; } catch (e) { res.error = e.message.split('\n')[0].slice(0, 200); }
+    await p.waitForTimeout(800);
+    try { res.second = (await p.reload({ waitUntil: 'load', timeout: 25_000 }))?.status() || 0; } catch (e) { res.error ||= e.message.split('\n')[0].slice(0, 200); }
+    res.ok = res.status > 0 && res.status < 400 && res.second > 0 && res.second < 400 && !res.error;
+    if (shot) await p.screenshot({ path: shot, type: 'jpeg', quality: 82 }).catch(() => {});
+  } finally { await browser.close(); }
+  return res;
+}
