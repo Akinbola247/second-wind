@@ -42,20 +42,21 @@ function askForm(again) {
   const input = first ? el('input', { id: 'ask', name: 'repo', type: 'text', inputmode: 'url', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: 'github.com/you/old-project', value: ask.repo, required: true })
     : el('input', { id: 'ask', name: 'code', type: 'password', autocomplete: 'off', required: true });
   const button = el('button', { class: 'btn main' }, first ? 'Revive it' : 'Start the rescue');
+  const enter = () => { ask.step = 'code'; again(); };
   const send = async (code) => {
     button.disabled = true; button.textContent = 'Starting';
-    try { const { id } = await api('/api/jobs', { repo: ask.repo, code, pr: !!ask.pr }); ask = { repo: '', code, step: 'repo' }; watching.add(id); view = ''; state = await api('/api/state'); go(id); }
-    catch (e) { button.disabled = false; button.textContent = first ? 'Revive it' : 'Start the rescue'; err.textContent = e.message; if (/access code/.test(e.message)) { ask.code = ''; if (first) { ask.step = 'code'; again(); } } }
+    try { const { id, known } = await api('/api/jobs', { repo: ask.repo, code, pr: !!(code && ask.pr) }); ask = { repo: '', code, step: 'repo' }; if (!known) watching.add(id); view = ''; state = await api('/api/state'); go(id); }
+    catch (e) { button.disabled = false; button.textContent = first ? 'Revive it' : 'Start the rescue'; err.replaceChildren(e.message); if (/access code/.test(e.message)) { ask.code = ''; if (first) err.append(' ', el('button', { type: 'button', class: 'link', onclick: enter }, 'Enter a code')); } }
   };
   return el('form', { class: 'ask', onsubmit: (ev) => {
     ev.preventDefault(); err.textContent = ''; const v = input.value.trim();
     if (!first) return send(v);
     if (!/^(https?:\/\/)?(www\.)?(github\.com\/)?[\w.-]+\/[\w.-]+/i.test(v)) { err.textContent = 'That doesn\'t look like a GitHub address. It should end in owner/project.'; input.focus(); return; }
-    ask.repo = v; if (ask.code) return send(ask.code);
-    ask.step = 'code'; again();
+    ask.repo = v; if (ask.pr && !ask.code) return enter();
+    send(ask.code);
   } }, el('label', { for: 'ask' }, first ? 'GitHub repo' : `Access code for ${ask.repo.replace(/^(https?:\/\/)?(www\.)?github\.com\//i, '')}`), el('div', { class: 'field' }, input, button), err,
-  first && state.canPr && el('label', { class: 'tick' }, el('input', { type: 'checkbox', checked: !!ask.pr, onchange: (e) => { ask.pr = e.target.checked; } }), el('span', {}, 'If it works, send the owner a pull request with the fix')),
-  !first && el('p', { class: 'small' }, 'New rescues need a code because each one runs unknown code on a real machine. ', el('button', { type: 'button', class: 'link', onclick: () => { ask.step = 'repo'; again(); } }, 'Change the repo')));
+  first && state.canPr && el('label', { class: 'tick' }, el('input', { type: 'checkbox', checked: !!ask.pr, onchange: (e) => { ask.pr = e.target.checked; } }), el('span', {}, 'If it works, send the owner a pull request with the fix (needs an access code)')),
+  !first && el('p', { class: 'small' }, ask.pr ? 'Pull requests go out from our GitHub account, so sending one needs a code. ' : 'A code lifts the daily limits. ', el('button', { type: 'button', class: 'link', onclick: () => { ask.step = 'repo'; ask.pr = false; again(); } }, 'Go back')));
 }
 
 function compare(j) {
@@ -177,10 +178,10 @@ function revived(j) {
 
 function notRevived(j) {
   const name = short(j.repo.full), fine = j.status === 'alive', noList = /package\.json/.test(j.reason || ''), n = j.attempts || 0, log = j.lastLog || j.found?.log;
-  const help = [['If it\'s your repo', noList ? 'Add a package.json that lists the packages your code loads, push it, and try again.' : 'The full log shows where it stopped. Fix that in the repo, push it, and try again.'], ['If it isn\'t', 'Fork it, make the change in your fork, and paste the fork\'s address instead.'], ['What we can\'t fix', 'Projects that depend on an outside service that has shut down, and projects in languages other than JavaScript, Python, Ruby and PHP.']];
+  const help = [['If it\'s your repo', noList ? 'Add a package.json that lists the packages your code loads, push it, and try again.' : 'The full log shows where it stopped. Fix that in the repo, push it, and try again.'], ['If it isn\'t', 'Show its owner the full log. It names the step that stopped, which is usually the hard part to find.'], ['What we can\'t fix', 'Projects that depend on an outside service that has shut down, and projects in languages other than JavaScript, Python, Ruby and PHP.']];
   return [bar(), el('section', { class: 'wrap top' }, el('div', { class: 'col' }, el('p', { class: 'strong' }, el('a', { href: `https://github.com/${j.repo.full}` }, j.repo.full), j.codeDate ? `, last touched ${monthYear(j.codeDate)}` : ''), el('h1', {}, fine ? `${name} was never dead` : `We couldn't revive ${name}`),
     el('p', { class: 'lede' }, fine ? 'The untouched code passes the same test on today\'s software, so there was nothing to repair.' : `${n > 1 ? `The agent tried ${count(n)} times. ${closest(j.story || []) ? `The closest it got: ${closest(j.story).replace(/^./, (c) => c.toLowerCase())}` : j.reason}` : token(j.reason || 'It stopped before it could be repaired.').replace(/\.?$/, '.')}`),
-    el('div', { class: 'row' }, !fine && el('button', { class: 'btn main', onclick: () => { ask = { ...ask, repo: `github.com/${j.repo.full}`, step: ask.code ? 'repo' : 'code' }; go(''); } }, 'Try again'), el('a', { class: `btn ${fine ? 'main' : ''}`, href: '#' }, 'Pick another project'))),
+    el('div', { class: 'row' }, !fine && el('button', { class: 'btn main', onclick: () => { ask = { ...ask, repo: `github.com/${j.repo.full}`, step: 'repo' }; go(''); } }, 'Try again'), el('a', { class: `btn ${fine ? 'main' : ''}`, href: '#' }, 'Pick another project'))),
   log ? el('pre', { class: 'err-box', tabindex: 0, style: 'padding:26px 28px;border-radius:14px' }, crashText(log).split('\n').slice(0, 7).join('\n')) : el('div')),
   el('section', { class: 'white' }, el('div', { class: 'wrap band col', style: 'gap:28px' }, !fine && [el('h2', {}, 'What would help'), el('div', { class: 'three lined' }, help.map(([t, d]) => el('div', {}, el('h3', {}, t), el('p', {}, d))))], story(j), fullLog(j)))];
 }

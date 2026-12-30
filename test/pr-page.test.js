@@ -41,8 +41,10 @@ test('a click opens one pull request, an archived project gets a fork, and a res
     assert.equal(hub.db.pulls.filter((p) => p.base === 'owner/auto').length, 1);
     await page.goto('about:blank'); await page.goto(at); assert.equal(await page.isChecked('.tick input'), false); await snap('home');
     let asked; await page.route('**/api/jobs', (r) => { asked = r.request().postDataJSON(); return r.fulfill({ status: 400, json: { error: 'stop here' } }); });
-    await page.fill('#ask', 'owner/auto'); await page.check('.tick input'); await page.click('text=Revive it'); if (await page.isVisible('text=Start the rescue')) { await page.fill('#ask', 'open sesame'); await page.click('text=Start the rescue'); }
+    await page.fill('#ask', 'owner/auto'); await page.check('.tick input'); await page.click('text=Revive it'); if (await page.isVisible('text=Start the rescue')) { await snap('code'); await page.fill('#ask', 'open sesame'); await page.click('text=Start the rescue'); }
     await page.waitForSelector('text=stop here'); assert.equal(asked.pr, true);
+    // Without the box, one click is enough.
+    await page.reload(); await page.fill('#ask', 'owner/auto'); await page.click('text=Revive it'); await page.waitForSelector('text=stop here'); assert.deepEqual([asked.pr, asked.code], [false, '']);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); assert.deepEqual(wrong, []);
   } finally { await browser.close(); server.closeAllConnections(); server.close(); gh.close(); if (!real) fs.rmSync(dir, { recursive: true, force: true }); }
 });
