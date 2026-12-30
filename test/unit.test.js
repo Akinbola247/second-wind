@@ -278,3 +278,7 @@ test('the front door serves files, stays inside the project, and leaves the rest
   } finally { c.kill(); app.close(); }
   assert.throws(() => normalise({ node: '6.17.1', start: 'node a.js', port: 3000, front: [{ path: '/', dir: '../x' }] }), /front/);
 });
+test('a socket server whose page nobody serves gets one', () => {
+  const r = (n, over) => firstRecipe({ pkg: { dependencies: {} }, still: 'client/index.html', entry: 'server.js', env: [], ports: [8000], lock: [], serverRequired: n, ...over }, '2012-04-10').recipe.front;
+  assert.deepEqual(r(['websocket-server']), [{ path: '/', dir: '.' }, { path: 'ws', port: 8000 }]); assert.deepEqual(r(['ws', 'express']), []); assert.deepEqual(r(['ws'], { servesFiles: true }), []); assert.deepEqual(r([]), []);
+});
