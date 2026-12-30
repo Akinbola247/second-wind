@@ -124,3 +124,18 @@ export function phpPackages(r) {
   L.push('old composer run-script post-autoload-dump --no-interaction >/dev/null 2>&1 || true');
   return L;
 }
+/** Packagist as it was on a day: the same answers, without the versions tagged later. */
+export const PACKAGES_ASOF = `// Packagist as it was on a day. Usage: node packagist-asof.mjs DATE PORT
+import http from 'node:http';
+const [day, port] = process.argv.slice(2);
+http.createServer(async (q, s) => { try { s.setHeader('content-type', 'application/json');
+  if (q.url === '/packages.json') return s.end(JSON.stringify({ packages: [], 'metadata-url': '/p2/%package%.json' }));
+  const r = await fetch('https://repo.packagist.org' + q.url); if (!r.ok) { s.writeHead(r.status); return s.end('{}'); }
+  const d = await r.json(); for (const [name, list] of Object.entries(d.packages || {})) {
+    // Each entry only says what changed since the one before, so they are spelled out first.
+    let now = {}; const full = list.map((v) => { now = { ...now, ...v }; for (const k of Object.keys(now)) if (now[k] === '__unset') delete now[k]; return { ...now }; }), then = full.filter((v) => /dev/.test(v.version) || !v.time || v.time.slice(0, 10) <= day);
+    for (const v of then) if (v.dist && v.dist.url) v.dist = { ...v.dist, url: v.dist.url.replace(/^https:\\/\\/api\\.github\\.com\\/repos\\/([^/]+\\/[^/]+)\\/zipball\\//, 'https://codeload.github.com/$1/legacy.zip/') };
+    d.packages[name] = then.some((v) => !/dev/.test(v.version)) || !full.length ? then : full.slice(-1); }
+  delete d.minified; s.end(JSON.stringify(d));
+} catch (e) { s.writeHead(502); s.end(JSON.stringify({ error: e.message })); } }).listen(Number(port), '127.0.0.1');`;
+
