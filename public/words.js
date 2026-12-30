@@ -25,3 +25,17 @@ export const step = (s) => {
   return line && (who ? who + line : cap(line));
 };
 
+/** The same test on both copies: what each one managed. `ok` is true, false, or null for a step that was never reached. */
+export function copies(j) {
+  const steps = j.check?.steps || [], why = j.control?.why || '', at = +(/\bstep (\d+) /.exec(why)?.[1] || 0);
+  const said = steps.map(step), left = [];
+  if (!at) left.push({ ok: false, text: /crashed/.test(why) ? 'The server crashed while it was being used' : /^It never/.test(why) ? 'It never showed a page, so the test could not begin' : cut(token(why) || 'It failed the test', 200) });
+  else {
+    said.forEach((t, i) => { if (t && i < at - 1) left.push({ ok: true, text: t }); });
+    if (/crashed/.test(why)) left.push({ ok: false, text: 'The server crashed' });
+    const http = /HTTP (\d+)/.exec(why)?.[1];
+    left.push({ ok: false, text: `${said[at - 1] || 'The next step'}${http ? `: only an error came back (HTTP ${http})` : ': it never happened'}` });
+  }
+  return { left, right: ['Rebuilt by recover.sh, with no agent involved', ...said.filter(Boolean), 'The server never crashed'].map((text) => ({ ok: true, text })) };
+}
+
