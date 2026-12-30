@@ -167,3 +167,8 @@ test('a hard-wired socket address follows the page', () => {
   execFileSync('bash', ['-c', f.sh.replace('sed -i ', process.platform === 'darwin' ? "sed -i '' " : 'sed -i ')], { cwd: dir });
   assert.match(fs.readFileSync(path.join(dir, 'a.js'), 'utf8'), /location\.host \+"\/";/);
 });
+test('the Node version the author wrote down wins over the date', () => {
+  const s = (over) => firstRecipe({ pkg: {}, codeDate: '2025-06-01', entry: 'a.js', env: [], ports: [], lock: [], ...over }, '2025-06-01').recipe.node;
+  assert.equal(s({ nodeHint: { version: '10.20', from: 'Dockerfile' } }), '10.24.1'); assert.equal(s({ nodeHint: { version: '0.10', from: '.travis.yml' } }), '0.10.48');
+  assert.equal(s({ pkg: { engines: { node: '8.x' } }, nodeHint: { version: '12', from: '.travis.yml' } }), '8.17.0'); assert.equal(s({}), '24.24.0');
+});
