@@ -66,3 +66,9 @@ test('writing the missing feature is not a repair', async () => {
   const sly = world({ checks: [hard, null], outcome: (c, u) => !u, fixes: [{ why: 'Fetch a file', sh: 'curl -s x > app.js' }], added: 40 }); await sly.run();
   assert.equal(sly.job.status, 'beyond'); assert.ok(sly.seen.events.some((e) => /rewrite/.test(e[1])));
 });
+test('a harder check is asked for, and its failure is on record', async () => {
+  const up = world({ checks: [signIn, hard], outcome: (c, u) => !u }); await up.run();
+  assert.equal(up.job.proof.grade, 'strong'); assert.equal(up.job.stretch, undefined);
+  const down = world({ checks: [signIn, hard, null], outcome: (c, u) => !u && c.name === 'Sign in' }); await down.run();
+  assert.equal(down.job.status, 'revived'); assert.equal(down.job.check.name, 'Sign in'); assert.match(down.job.stretch, /Message survives.*did not pass/);
+});
