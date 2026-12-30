@@ -44,3 +44,16 @@ const socketCalls = own.filter((f) => /\.(js|coffee|html?)$/i.test(f) && front.t
 // Which Node the author ran, where they wrote it down.
 const dig = (re, ...names) => { for (const f of own.filter((x) => names.some((n) => n.test(x))).sort((a, b) => a.length - b.length)) { const m = re.exec(read(f, 20000)); if (m) return { version: m[1], from: f }; } return null; };
 const nodeHint = dig(/v?(\d+(?:\.\d+)*)/, /^\.(nvmrc|node-version)$/) || dig(/^FROM\s+(?:\S*\/)?node:(\d+(?:\.\d+)*)/mi, /(^|\/)Dockerfile[\w.-]*$/i) || dig(/node_js:\s*(?:\n\s*-\s*)?['"]?(\d+(?:\.\d+)*)/, /^\.travis\.yml$/);
+const env = new Set(), required = new Set(), serverRequired = new Set(); let ports = [];
+for (const f of code.slice(0, 500)) {
+  const t = read(f, 60000);
+  if (!/(^|\/)(gruntfile|gulpfile|karma|webpack)/i.test(f)) for (const m of t.matchAll(/(?:require\(\s*|from\s+|import\s+)['"]([^.'"\/][^'"]*)['"]/g)) {
+    const name = m[1].startsWith('@') ? m[1].split('/').slice(0, 2).join('/') : m[1].split('/')[0];
+    required.add(name); if (!front.test(f)) serverRequired.add(name);
+  }
+  for (const m of t.matchAll(/process\.env\.([A-Z_][A-Z0-9_]*)/g)) env.add(m[1]);
+  for (const m of t.matchAll(/(?:listen\(\s*|\bport['"]?\s*[:=,]\s*(?:process\.env\.\w+\s*\|\|\s*)?)(\d{4,5})/gi)) ports.push(Number(m[1]));
+}
+// The port that serves the pages comes before one that only carries sockets.
+const web = new Set(code.slice(0, 200).flatMap((f) => [...read(f, 60000).matchAll(/\b(?:app|server|httpServer)\.listen\(\s*(\d{4,5})/g)].map((m) => Number(m[1]))));
+ports = [...ports.filter((p) => web.has(p)), ...ports.filter((p) => !web.has(p))];
