@@ -59,3 +59,7 @@ test('a Python project is described as one', () => {
   const f = facts(j), names = f.map(([n]) => n); assert.deepEqual([names[0], names[1], names[2]], ['Python 2.7', 'psycopg2', 'MySQL 5.6.51']);
   assert.match(f[0][1], /, and it is written in Python 2\.$/); assert.match(f[3][1], /as PyPI offered/); assert.equal(names.filter((n) => /MySQL|psycopg2/.test(n)).length, 2); assert.ok(names.includes('A front door'));
 });
+
+test('a log line that quotes an error does not hide the error itself', () => {
+  assert.match(crashText('sage":"x","stack":"TypeError: x\\n at fresh"}\nlib/a.js:40\n  throw err;\n  ^\nTypeError: Cannot read x\n    at fresh (a.js:1)'), /^lib\/a\.js:40\n/);
+});
