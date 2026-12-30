@@ -235,3 +235,13 @@ export async function dateCheck(recipe, pkg, fetchImpl = fetch, locked = {}) {
   return { before: last.first, notes, add };
 }
 
+/** Old pages load scripts over plain http, which a secure page refuses. Switch the ones that still answer on https. */
+export async function secureScripts(external, fetchImpl = fetch) {
+  const urls = [...new Set(external)].filter((u) => /^http:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}\/[\w./%@+-]+$/i.test(u) && !/\.(internal|local|localhost)\//i.test(u)).slice(0, 10);
+  const live = (await Promise.all(urls.map(async (u) => {
+    try { const r = await fetchImpl(u.replace('http:', 'https:'), { method: 'HEAD', signal: AbortSignal.timeout(8000) }); return r.ok ? u : null; } catch { return null; }
+  }))).filter(Boolean);
+  if (!live.length) return [];
+  const script = live.map((u) => `s#${u.replace(/[.]/g, '\\.')}#${u.replace('http:', 'https:')}#g`).join(';');
+  return [{ why: `Pages load ${live.length === 1 ? 'a script' : `${live.length} scripts`} over plain http, which browsers block on secure pages. Switched to https`, sh: `git grep -lE 'http://' -- '*.html' '*.htm' '*.jade' '*.pug' '*.ejs' '*.hbs' '*.handlebars' | xargs -r sed -i '${script}'` }];
+}
