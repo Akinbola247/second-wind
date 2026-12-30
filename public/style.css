@@ -81,3 +81,19 @@ a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible,p
 .log{max-height:420px;overflow:auto;padding:20px 22px;border-radius:10px;background:var(--crash);color:var(--dead);font:14px/1.65 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
 .box{background:var(--dead);border-radius:12px;padding:22px;display:flex;flex-direction:column;gap:8px}
 
+/* Result */
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:48px 56px;align-items:center;padding-top:48px;padding-bottom:72px}
+.shot{border-radius:14px;overflow:hidden;background:var(--ink);box-shadow:0 26px 50px -20px rgba(27,28,25,.6)}
+.shot figcaption{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between;padding:13px 20px;color:var(--dead);font-size:15px}
+.shot img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top}
+.copies{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}.copy{display:flex;flex-direction:column;gap:16px;min-width:0;padding:28px;border-radius:14px;background:var(--dead)}.copy.yellow{background:var(--alive)}.copy>strong{font-size:20px;line-height:1.3}
+.copy ol{list-style:none;padding:0;display:grid;gap:10px}.copy li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:12px;overflow-wrap:anywhere}.copy li svg{width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.copy li.off{color:#5a5c55}
+.err-box{padding:14px 16px;border-radius:8px;overflow-x:auto;background:var(--crash);color:var(--dead);font:14px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.half{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:48px 72px}
+.facts>div{padding:16px 0;border-top:1px solid #a9aba4}.facts>div:first-child{border-top:2px solid var(--ink)}.facts dt{font-weight:700;font-size:19px;line-height:1.35}.facts ul{margin:0;padding-left:20px;display:grid;gap:4px}.facts.few>div{padding:7px 0;border:0}.facts.few dt{font-size:17px}.facts.few dd{color:var(--soft);font-size:15px}
+details{border-top:1px solid #a9aba4}summary{cursor:pointer;font-weight:600;padding:14px 0}details>*:last-child{margin-bottom:14px}
+.steps{padding-left:22px;display:grid;gap:8px}
+.script{max-height:300px;overflow:auto;padding:20px 22px;border-radius:12px;background:var(--ink);color:var(--dead);font:14px/1.7 var(--mono);white-space:pre}
+.cta{display:flex;flex-wrap:wrap;gap:20px 40px;align-items:center;justify-content:space-between;padding-top:48px;padding-bottom:48px}
+.dock{display:none}
+
