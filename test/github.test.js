@@ -48,3 +48,8 @@ test('a run cut short picks up where it stopped, and a lost answer is looked up'
   hub.db.loseNextPull = true;
   assert.deepEqual([(await go(hub)).url, hub.db.pulls.length, script(hub, 'helper/old')], ['https://github.com/owner/old/pull/1', 1, 'echo hi']);
 });
+test('a recover.sh that belongs to the project is left alone', async () => {
+  const hub = fakeGithub({ repos: { 'owner/old': { files: { 'tested:recover.sh': 'dGhlaXJz' } } } });
+  await go(hub); assert.equal(script(hub, 'helper/old', 'second-wind-recover.sh'), 'echo hi'); assert.equal(script(hub, 'helper/old'), '');
+  assert.match(hub.db.pulls[0].body, /`second-wind-recover\.sh`/);
+});
