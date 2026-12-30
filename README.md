@@ -149,3 +149,51 @@ A small **front door** sits before the app when it needs one. It joins several p
 | [src/github.js](src/github.js) | Repo lookup, forks and pull requests |
 | [src/server.js](src/server.js), [public/](public/) | The web page and its API. [public/words.js](public/words.js) turns raw results into plain sentences |
 
+## Run your own
+
+You need a Fly.io account, `flyctl` 0.5.34 or later, Python 3, and an OpenRouter connector (created in the Fly dashboard) that the label `sw-keeper` may use.
+
+```sh
+ACCESS_CODE=choose-something-long ./scripts/deploy.sh
+```
+
+This creates two Sprites, the grants between them, the lab's network rules and a $3 monthly spend limit on each, then starts the page. It is safe to run again, and that has been tested; a first run on an empty account has not been tested from start to finish. On the very first run it stops after creating the Sprites if there is no connector yet; add one and rerun it.
+
+Settings, all optional: `ORG`, `KEEPER`, `LAB`, `FLY` (path to flyctl), `LAB_LIMIT`, `KEEPER_LIMIT`.
+
+Anyone can replay a revived project, because that only runs a proven script. Adding a project needs the access code.
+
+### API
+
+```sh
+curl -X POST $URL/api/jobs -H 'content-type: application/json' \
+  -d '{"repo":"https://github.com/you/old-thing","code":"..."}'   # {"id":"..."}
+curl $URL/api/jobs/$ID                   # progress and result
+curl $URL/api/jobs/$ID/recover.sh        # the script
+curl -X POST $URL/api/jobs/$ID/replay    # rebuild it from blank and check it again
+```
+
+### Pull requests
+
+With a GitHub connector on the keeper, a revived project's page can offer `recover.sh` to the project's owner. It works for any public repo, not only your own:
+
+| The repo | What happens |
+| --- | --- |
+| You can write to it | A new branch and a pull request |
+| Anyone else's | A fork on the connected account, a branch there, and a pull request from it |
+| Archived, or closed to outside pull requests | The script stays in the fork, and the page links to it |
+
+- There are two ways to send one. Press the button on a revived project's page, or tick the box when you submit it, and the agent opens the pull request itself once the fix is proven. Both need the access code, and there is a limit of 10 a day.
+- The agent doesn't send one for a project that only opens and wasn't exercised any further. The button still works there.
+- Each project gets one pull request. If its owner closes it, Second Wind doesn't open another.
+- It adds one file and changes none of theirs. The branch starts at the exact commit that was tested.
+- The description says that an AI agent found the fixes. Text written by the model is cleaned first, so it can't mention people, link to issues or add links.
+
+Add `"pr":true` when submitting a project to have the agent send it. `POST /api/jobs/$ID/pr` with `{"code":"..."}` sends one by hand, and `GET /api/jobs/$ID` shows how it is going under `pr`. The first real one is [milon/laravel-todo#4](https://github.com/milon/laravel-todo/pull/4), sent through a fork on 30 December 2026. The other cases have been tested against a stand-in for GitHub only.
+
+`public_repo` is the only GitHub permission it needs. Let only `sw-keeper` use the connector.
+
+### Using recover.sh yourself
+
+It is written for a fresh Linux x64 machine with `git`, `curl` and a current Node with npm. It works inside `~/revived`, then `~/revived/run.sh` starts the app. It runs old packages with known security holes, so use a throwaway machine.
+
