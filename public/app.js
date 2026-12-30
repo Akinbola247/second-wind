@@ -91,7 +91,7 @@ function home() {
       el('div', { class: 'three' }, PROOF.map(([h, p, d]) => { const s = art('0 0 340 120', d); s.setAttribute('preserveAspectRatio', 'xMinYMid meet'); return el('div', {}, s, el('h3', {}, h), el('p', {}, p)); })))),
     el('section', { class: 'dark' }, el('div', { class: 'wrap band leave' }, el('h2', {}, 'You leave with three things'), el('dl', {},
       [['A link that opens', 'Send it to whoever asked about that project on your CV.'], ['recover.sh', 'One readable script that rebuilds the project on any blank 64-bit Linux machine.'], ['Every edit, listed', 'Most projects need few or none. Repairs stay small: the agent can\'t rewrite your code.']].map(([t, d]) => el('div', {}, el('dt', {}, t), el('dd', {}, d))))),
-    el('footer', { class: 'wrap foot' }, el('p', {}, 'For public GitHub repos of Node, Python, Ruby and PHP web projects. Runs on two ', el('a', { href: 'https://fly.io/sprites' }, 'Fly.io Sprites'), ': one that thinks and holds no keys, and one that is wiped before every attempt.')))];
+    el('footer', { class: 'wrap foot' }, el('p', {}, el('a', { href: 'https://github.com/Akinbola247/second-wind' }, 'Read the code on GitHub'), '. ', 'For public GitHub repos of Node, Python, Ruby and PHP web projects. Runs on two ', el('a', { href: 'https://fly.io/sprites' }, 'Fly.io Sprites'), ': one that thinks and holds no keys, and one that is wiped before every attempt.')))];
 }
 
 /* While a rescue or a replay runs */
