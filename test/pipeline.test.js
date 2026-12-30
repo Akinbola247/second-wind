@@ -85,3 +85,8 @@ test('a recipe that already failed is not run again, and a fix that went missing
   assert.equal(w.job.attempts, 1); assert.equal(w.seen.ran.length, 1);
   assert.match(w.seen.told.at(-1), /exactly what already failed/); assert.match(w.seen.told.at(-1), /came without .*fixes/); assert.match(w.seen.told.at(-1), /config\.sample\.js/);
 });
+test('what already passed is still proven when the models stop answering, and nothing is claimed when nothing passed', async () => {
+  const soft = { name: 'Click works', steps: [{ open: '/' }, { click: '#a' }, { js: 'window.x' }] };
+  const w = world({ checks: [soft, 'gone'], outcome: (c, untouched) => !untouched }); await w.run(); assert.equal(w.job.status, 'revived'); assert.equal(w.job.check.name, 'Click works');
+  await assert.rejects(world({ checks: ['gone'], outcome: () => true }).run(), /allowance/);
+});
