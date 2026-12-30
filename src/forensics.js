@@ -57,3 +57,11 @@ export function kindOf(s) {
   return !served && s.still ? 'static' : 'node';
 }
 
+/** Only pages: the smallest web server there is, and whatever the browser needs. */
+function firstStatic(s, repoDate) {
+  const date = s.codeDate || repoDate, dir = path.posix.dirname(s.still), node = nodeFor(date, s.nodeHint?.version || '');
+  const build = s.pkg?.scripts?.build ? 'build' : null;
+  return { recipe: { bare: !s.pkg, node: '18.20.8', before: null, manager: 'npm', dropDev: true, add: ['http-server@14.1.1'], bower: s.bower, services: [], dir: '.', fixes: [...mechanicalFixes({ ...s, root: '.' }), ...styleFix({ ...s, root: '.' }), ...sampleFix({ ...s, root: '.' })], env: {}, start: `http-server ${dir === '.' ? '.' : `'${dir}'`} -p 3000 -c-1`, port: 3000 },
+    why: [`Code last changed ${date}. It is pages only, with no server of its own, so a small file server shows them`, ...(build ? [`It has a build step (${build}) for the tools of its time, Node ${node}`] : [])] };
+}
+
