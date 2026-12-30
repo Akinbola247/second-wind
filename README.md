@@ -218,3 +218,6 @@ The 108 tests cover recipe validation, grading, the check runner in a real brows
 - After a quiet spell the platform can take about two minutes to wipe the lab, so the first replay of the day may be slow. The page says so when it happens.
 - It uses free models, which are often busy and share a daily allowance. When that is used up, new rescues wait in line until it returns at 00:01 UTC and then start by themselves. Rebuilding a revived project needs no model, so that always works.
 
+## Credits
+
+The fonts are [Anybody](https://github.com/Etcetera-Type-Co/Anybody) and [Instrument Sans](https://github.com/Instrument/instrument-sans), both under the SIL Open Font License 1.1. The code is under the [MIT license](LICENSE). The revived projects belong to their authors; Second Wind only links to them and rebuilds them from GitHub.
