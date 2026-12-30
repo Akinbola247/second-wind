@@ -117,3 +117,14 @@ export function edits(p) {
   return !list.length ? 'None of its own files were changed.' : !changed ? `${n(added)} added. None of its own were changed.` : `${n(changed)} changed${added ? ` and ${count(added)} added` : ''}.`;
 }
 
+export const outcome = (t) => {
+  t = plain(t); const m = /step \d+ (\{.*?\}): (.*)/s.exec(t);
+  if (/server crashed/.test(t)) return 'The server crashed while the page was being used.';
+  if (m) {
+    const http = /HTTP (\d+)/.exec(m[2])?.[1]; if (http) return `The page only gave an error (HTTP ${http}).`;
+    let s; try { s = JSON.parse(m[1]); } catch { /* cut short */ }
+    const line = s && step(s); return line ? `The test got stuck here: ${line[0].toLowerCase()}${token(line.slice(1))}.` : 'The test did not find what it was looking for.';
+  }
+  return /^The check failed: /.test(t) ? 'The test did not find what it was looking for.' : token(t).replace(/^It works: /, 'It works. ').replace(/\bcheck\b/g, 'test').replace(/\.?$/, '.');
+};
+const gist = (t) => cut(t.replace(/`/g, '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+(?=[A-Z])/).filter((x) => !/^(Now )?let me|^Now I need/i.test(x) || /let me (try|use|move|add)/i.test(x)).slice(0, 2).join(' '), 210);
