@@ -33,3 +33,7 @@ test('edits separate added files from changed ones', () => {
   assert.equal(edits({ changed: ['?? a.css'] }), 'One file was added. None of its own were changed.');
   assert.equal(edits({ changed: ['M v.jade', '?? a.css', '?? b.css'] }), 'One file was changed and two added.');
 });
+test('the crash shown is the crash, without the restart after it', () => {
+  const t = crashText('ok\nx/fresh.js:29\n  var a = b.c;\n          ^\n\nTypeError: no\n    at y (/home/sprite/found/app/z.js:1)\n\nNode.js v26.10.0\n=== start 3\nlistening');
+  assert.match(t, /^x\/fresh\.js:29/); assert.match(t, /at y \(z\.js:1\)/); assert.match(t, /v26\.10\.0$/);
+});
