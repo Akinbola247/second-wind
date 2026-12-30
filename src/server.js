@@ -82,3 +82,11 @@ const limited = (ip, max, ms) => { const now = Date.now(), h = (hits.get(ip) || 
 const card = (j) => ({ id: j.id, repo: j.repo, status: j.status, reason: j.reason, codeDate: j.codeDate, attempts: j.attempts, waitUntil: j.waitUntil, check: j.check && { name: j.check.name }, proof: j.proof && { seconds: j.proof.seconds, grade: j.proof.grade, at: j.proof.at }, control: j.control && { why: j.control.why }, live: live === j.id, liveUrl: live === j.id ? config.liveUrl : null, at: j.at });
 const full = (j) => ({ ...card(j), found: j.found, control: j.control, recipe: j.recipe, check: j.check, proof: j.proof, model: j.model, story: j.story, stretch: j.stretch, pr: j.pr, sendPr: j.sendPr, run: j.run, canPr: !!config.githubGateway });
 
+const send = (res, code, body, type = 'application/json') => {
+  const raw = Buffer.from(type === 'application/json' ? JSON.stringify(body) : body), zip = raw.length > 1000 && !/^(image\/(png|jpeg)|font)/.test(type) && /\bgzip\b/.test(res.req.headers['accept-encoding'] || '');
+  res.writeHead(code, { 'content-type': type, ...(zip && { 'content-encoding': 'gzip' }), vary: 'accept-encoding', 'cache-control': /^(font|image\/(png|jpeg))/.test(type) ? 'public, max-age=604800' : 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'" });
+  res.end(zip ? gzipSync(raw) : raw);
+};
+const readBody = (req) => new Promise((ok, no) => { let b = ''; req.on('data', (d) => { b += d; if (b.length > 10_000) { no(new Error('too large')); req.destroy(); } }); req.on('end', () => { try { ok(JSON.parse(b || '{}')); } catch { no(new Error('bad JSON')); } }); });
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
+
