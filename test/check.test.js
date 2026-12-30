@@ -41,3 +41,7 @@ test('text left sitting in an input is not proof', { skip }, async () => {
   const r = await run([{ open: '/' }, { fill: 'input', text: '{{token}}' }, { see: '{{token}}' }]);
   assert.equal(r.pass, false); assert.ok(r.page.usable.some((u) => u.startsWith('input[name="n"]')));
 });
+test('an expectation that was already true is marked down', { skip }, async () => {
+  const r = await run([{ open: '/' }, { click: 'h1' }, { see: 'Notes' }]);
+  assert.equal(r.grade, 'opens'); assert.ok(r.warning);
+});
