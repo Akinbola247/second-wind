@@ -131,3 +131,13 @@ test('a wipe counts only when the mark is gone, however long the platform takes'
   const slow = lab(20); await wipe(slow); assert.ok(slow.calls() <= 2);
   await assert.rejects(wipe({ ...lab(0, false), maxMs: 60 }), /could not be wiped/);
 });
+
+test('a recipe can describe a real project', () => {
+  const r = { ...base, node: '6.17.1', services: ['postgres@9.6.24', 'mysql', 'redis'], databases: ['todo', 'my-db'], users: ['bob'], hosts: ['db'], native: ['sqlite3'], installs: ['client'], manager: 'yarn', also: ['node worker.js', { dir: 'client', start: 'npm start', env: { PORT: 3001 } }], front: [{ path: '/api', port: 3001 }, { path: 'ws', port: 8000 }], fixes: [{ why: 'Load the schema', sh: 'psql todo < schema.sql' }, { why: 'Repair a path', sh: "sed -i 's/a/b/' x.js" }] };
+  const mine = render(repo, r), control = renderUntouched(repo, r);
+  for (const s of [mine, control]) execFileSync('bash', ['-n'], { input: s });
+  for (const s of [mine, control]) for (const want of ['initdb', 'mariadbd', 'create database \\"todo\\"', 'psql todo < schema.sql', 'node worker.js', 'front.cjs', '127.0.0.1 $h']) assert.ok(s.includes(want), want);
+  assert.ok(!control.includes('s/a/b/'), 'the control is set up, not repaired'); assert.ok(!control.includes('pypy'));
+  assert.equal(doorOf(normalise(r)), 8088); assert.equal(doorOf(normalise(base)), 4000);
+  for (const bad of [{ databases: ['a;b'] }, { hosts: ['x y'] }, { installs: ['../x'] }, { native: ['a b'] }, { front: [{ path: 'x', port: 1 }] }, { also: ['a\nb'] }]) assert.throws(() => normalise({ ...base, ...bad }), JSON.stringify(bad));
+});
