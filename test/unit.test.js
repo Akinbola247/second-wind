@@ -364,3 +364,13 @@ test('Packagist answers as it was on a day', async () => {
   const l = JSON.parse(got).packages['a/b']; assert.equal(l.length, 1); assert.deepEqual([l[0].version, l[0].require.php, l[0].dist.url], ['1.0', '8', 'https://codeload.github.com/a/b/legacy.zip/abc']);
 });
 test('the router is PHP that keeps its backslashes', () => { assert.match(ROUTER, /\\s\+/); assert.match(ROUTER, /\\\.\(ht\|git\|env\)/); });
+test('bigger Node projects: database address, build tools with C++ parts, dead downloads and the port in a settings file', () => {
+  const base = { entry: 'app.js', env: [], ports: [], lock: ['yarn.lock'], serverRequired: ['express'], hosts: [] }, pkg = (o) => ({ scripts: { start: 'node app.js' }, dependencies: {}, ...o });
+  const a = firstRecipe({ ...base, env: ['CMD_DB_URL', 'TEST_DB_URL', 'MONGO_DB_URL'], databases: ['codimd'], pkg: pkg({ dependencies: { pg: '8' } }) }, '2021-01-01').recipe;
+  assert.deepEqual(a.env, { CMD_DB_URL: 'postgres://postgres@127.0.0.1:5432/codimd' }); assert.deepEqual(a.databases, ['codimd']);
+  const b = firstRecipe({ ...base, env: ['DATABASE_URL'], pkg: pkg({ dependencies: { mysql: '2' } }) }, '2016-01-01').recipe; assert.deepEqual([b.env.DATABASE_URL, b.databases], ['mysql://root@127.0.0.1:3306/app', ['app']]);
+  const c = firstRecipe({ ...base, pkg: pkg({ devDependencies: { 'node-sass': '3' }, scripts: { start: 'node app.js', build: 'webpack' } }) }, '2016-12-01').recipe; assert.deepEqual([c.native, c.dropDev], [['node-sass'], false]);
+  assert.deepEqual(firstRecipe({ ...base, pkg: pkg({ devDependencies: { 'node-sass': '3' } }) }, '2016-12-01').recipe.native, []);
+  const d = firstRecipe({ ...base, env: ['PORT'], samples: [{ from: '.relaxrc.sample', to: '.relaxrc', port: 8080 }], pkg: pkg({ dependencies: { sharp: '^0.16.1' } }) }, '2016-12-01').recipe; assert.deepEqual([d.add, d.port], [['sharp@0.22.1'], 8080]);
+  const s = surveyOf({ 'package.json': '{"scripts":{"start":"node app.js"}}', 'app.js': '', 'readme.md': 'copy .apprc.sample', '.apprc.sample': '{\n  "port": 8080\n}' }); assert.deepEqual(s.samples, [{ from: '.apprc.sample', to: '.apprc', port: 8080 }]);
+});
