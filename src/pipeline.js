@@ -192,3 +192,8 @@ export function npmFailure(log) {
   const tool = /^npm error/m.test(log) ? 'npm install' : /your lock file|requires php|composer/i.test(log) ? 'composer install' : /bundle|gem|your Ruby version/i.test(log) ? 'bundle install' : /pip|wheel|No matching distribution|\bpython\b/i.test(log) ? 'pip install' : 'npm install', after = log.slice(log.search(/install exit [1-9]/)).split('\n').slice(1);
   return `$ ${tool}\n${(tool === 'npm install' ? log.split('\n').filter((l) => /^npm error/.test(l)) : after.filter((l) => /error|could not|but your|no matching|requires|lock file/i.test(l)).map((l) => l.trim().slice(0, 300))).slice(0, 6).join('\n')}\n\n$ ${tool === 'npm install' ? 'npm start' : 'start'}\n`;
 }
+export async function runControl(job, say, { lab = labReal } = {}) {
+  const c = await replay({ lab, say }, job.repo, job.recipe, job.check, { untouched: true, own: job.ownEnv, shot: shotPath(`${job.id}-found.jpg`) });
+  job.control = { passed: c.ok, why: c.ok ? null : c.stage === 'check' ? c.check.error : 'It never answered a request', log: npmFailure(c.buildLog || '') + aroundError(c.log || '') };
+}
+
