@@ -197,3 +197,13 @@ Add `"pr":true` when submitting a project to have the agent send it. `POST /api/
 
 It is written for a fresh Linux x64 machine with `git`, `curl` and a current Node with npm. It works inside `~/revived`, then `~/revived/run.sh` starts the app. It runs old packages with known security holes, so use a throwaway machine.
 
+## Tests
+
+```sh
+npm install
+npm test                          # browser tests are skipped if Chromium is missing
+CHROME_CHANNEL=chrome npm test    # use the Chrome you already have
+```
+
+The 108 tests cover recipe validation, grading, the check runner in a real browser, what a hostile page can reach, wiping, the wording of the page, pull requests, and the rules for what may count as revived, using a fake lab and a fake GitHub. The results above come from real runs on Sprites.
+
