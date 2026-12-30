@@ -329,3 +329,8 @@ test('the survey reads a Rails project and an old Sinatra file', () => {
   const old = surveyOf({ 'short.rb': "require 'rubygems'\nrequire 'sinatra'\nrequire 'sinatra/activerecord'\nrequire 'models'\nset :database, 'postgres://bob:x@localhost/short_dev'\n", 'models.rb': '', 'README': 'gem install base58' }).rb;
   assert.deepEqual(old.gems, ['sinatra', 'sinatra-activerecord', 'base58']); assert.deepEqual([old.bare, old.entry, old.local, old.link], [true, 'short.rb', true, { kind: 'postgres', user: 'bob', host: 'localhost', name: 'short_dev' }]);
 });
+test('a file or folder imported in the wrong case is linked under the name the code uses', () => {
+  const s = surveyOf({ 'client/package.json': '{"scripts":{"start":"next start"},"dependencies":{"next":"6"}}', 'client/pages/_app.js': "import Nav from '../components/Nav'\nimport { a } from '../LIB/Api'\nimport ok from '../components/ok'\nimport './none'\nimport React from 'react'", 'client/components/nav.js': '', 'client/components/ok.jsx': '', 'client/lib/api/index.js': '' });
+  assert.deepEqual(s.caseClash.map((c) => [c.asks, c.actual]), [['client/components/Nav.js', 'client/components/nav.js'], ['client/LIB', 'client/lib'], ['client/lib/Api', 'client/lib/api']]);
+  assert.deepEqual(mechanicalFixes({ ...s, root: 'client' }).map((f) => f.sh), ["ln -sf 'nav.js' 'components/Nav.js'", "ln -sf 'lib' 'LIB'", "ln -sf 'api' 'lib/Api'"]);
+});
