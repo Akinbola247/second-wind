@@ -109,3 +109,8 @@ export function pythonPackages(r) {
   if (r.add.length) L.push(`${pip} ${r.add.map(q).join(' ')} 2>&1 | tail -n 40`);
   return L;
 }
+/** The control: what anyone would do today. */
+export const pythonUntouched = (r) => ['python3 -m venv "$ROOT/venv" && export PATH="$ROOT/venv/bin:$PATH"',
+  ...r.requirements.map((f) => `python -m pip install -q -r ${q(f)} > "$ROOT/install.log" 2>&1; echo "install exit $?"; grep -m6 -iE "error" "$ROOT/install.log"`),
+  ...(r.project ? ['python -m pip install -q -e . > "$ROOT/install.log" 2>&1; echo "install exit $?"; grep -m6 -iE "error" "$ROOT/install.log"'] : []),
+  ...(!r.requirements.length && !r.project ? [`python -m pip install -q ${[...r.add.map((a) => a.split(/[<>=~!;\[]/)[0]), ...r.native.map((a) => a.split(/[<>=]/)[0])].map(q).join(' ')} > "$ROOT/install.log" 2>&1; echo "install exit $?"; grep -m6 -iE "error" "$ROOT/install.log"`] : [])];
