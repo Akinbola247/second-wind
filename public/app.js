@@ -160,3 +160,18 @@ function pullRequest(j) {
   if (j.pr?.state === 'done') done(j.pr); else if (j.pr?.state === 'working') wait(); else start(j.pr?.error);
   return slot;
 }
+function revived(j) {
+  const name = short(j.repo.full), p = j.proof, c = copies(j), crash = j.control?.log && crashText(j.control.log), busy = state.busy?.id === j.id;
+  const open = () => (j.live && j.liveUrl ? el('a', { class: 'btn main', href: j.liveUrl, target: '_blank', rel: 'noopener' }, 'Open the app') : el('button', { class: 'btn main', disabled: busy, onclick: (e) => bringBack(j, e.currentTarget) }, 'Bring it back'));
+  const copy = () => { const b = el('button', { class: 'btn', onclick: async () => { try { await navigator.clipboard.writeText(location.href); b.textContent = 'Link copied'; say('Link copied'); } catch { b.textContent = 'Copy it from the address bar'; } } }, 'Copy link'); return b; };
+  const picture = el('figure', { class: 'shot' }, el('figcaption', {}, el('span', {}, 'Taken by the browser that tested it'), el('span', {}, day(p.at))), el('img', { src: shot(j), alt: `${name} running again` }));
+  return [el('div', { class: 'yellow' }, bar(), el('section', { class: 'wrap top' }, el('div', { class: 'col' }, el('p', { class: 'strong' }, el('a', { href: `https://github.com/${j.repo.full}` }, j.repo.full), `, last touched ${monthYear(j.codeDate)}`), el('h1', {}, `${name} is alive`),
+    el('p', { class: 'lede' }, `Rebuilt from a blank machine in ${seconds(p.seconds)}. ${edits(p)}`), p.bare?.length > 0 && el('p', {}, `It works, but looks plain: ${p.bare.join(', ')} ${p.bare.length > 1 ? 'were' : 'was'} never committed to the repo.`),
+    el('div', { class: 'row acts' }, open(), copy()), el('p', { class: 'small' }, j.live ? 'One project is live at a time. This link works until somebody brings another one back.' : `One project is live at a time, and this one has been put away. Bringing it back takes about ${seconds(p.seconds)}, with no AI involved.`)), picture)),
+  el('section', { class: 'white' }, el('div', { class: 'wrap band col', style: 'gap:32px' }, el('div', { class: 'col', style: 'gap:10px' }, el('h2', {}, 'Same test, two copies'), el('p', {}, `${token(j.check.name).replace(/\.?$/, '.')} ${meaning(j)}`)),
+    el('div', { class: 'copies' }, el('div', { class: 'copy' }, el('strong', {}, `The code as it was left, on today's ${lang(j)}`), marks(c.left), crash && el('pre', { class: 'err-box', tabindex: 0 }, crash.split('\n').slice(0, 7).join('\n'))), el('div', { class: 'copy yellow' }, el('strong', {}, 'After the rescue, on a machine wiped blank'), marks(c.right))))),
+  el('section', {}, el('div', { class: 'wrap band half' }, el('div', { class: 'col' }, el('h2', {}, 'What it needed'), factList(facts(j)), p.changed.length > 0 && el('details', {}, el('summary', {}, `Files added or changed: ${p.changed.length}`), el('pre', { class: 'log', tabindex: 0 }, [p.changed.map((x) => `${/^\s*(\?\?|A)/.test(x) ? 'added  ' : 'changed'}  ${x.slice(3)}`).join('\n'), p.patch].filter(Boolean).join('\n\n'))), story(j), fullLog(j)),
+    el('div', { class: 'col' }, el('h2', {}, 'Keep it'), script(j), el('p', {}, 'This script is all it takes. Use a throwaway Linux machine: software this old has known security holes.'), el('div', { class: 'row' }, el('a', { class: 'btn main', href: `/api/jobs/${j.id}/recover.sh`, download: 'recover.sh' }, 'Get recover.sh'), pullRequest(j))))),
+  el('section', { class: 'dark docked' }, el('div', { class: 'wrap cta' }, el('h2', { class: 'mid' }, 'Got one of your own?'), el('a', { class: 'btn sun', href: '#' }, 'Revive a project'))), el('div', { class: 'dock' }, open(), copy())];
+}
+
