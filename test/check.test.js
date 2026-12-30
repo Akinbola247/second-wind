@@ -67,3 +67,6 @@ test('a stylesheet that is really the home page is noticed', { skip }, async () 
 test('page expressions may use return', { skip }, async () => {
   assert.equal((await run([{ open: '/' }, { js: 'const a = 1; return a === 1' }])).pass, true);
 });
+test('an error page fails', { skip }, async () => {
+  assert.match((await run([{ open: '/broken' }, { see: 'oops' }])).error, /HTTP 500/);
+});
