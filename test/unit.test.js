@@ -334,3 +334,7 @@ test('a file or folder imported in the wrong case is linked under the name the c
   assert.deepEqual(s.caseClash.map((c) => [c.asks, c.actual]), [['client/components/Nav.js', 'client/components/nav.js'], ['client/LIB', 'client/lib'], ['client/lib/Api', 'client/lib/api']]);
   assert.deepEqual(mechanicalFixes({ ...s, root: 'client' }).map((f) => f.sh), ["ln -sf 'nav.js' 'components/Nav.js'", "ln -sf 'lib' 'LIB'", "ln -sf 'api' 'lib/Api'"]);
 });
+test('a database name is not mistaken for a command or a docker image', () => {
+  const s = surveyOf({ 'package.json': '{"scripts":{"start":"sequelize db:migrate && node app.js"},"dependencies":{"pg":"6"}}', 'app.js': "const a = { db: models.sequelize };", 'docker-compose.yml': 'services:\n  database:\n    image: postgres\n', 'config.json': '{"database": "codimd", "dialect": "postgres"}' });
+  assert.deepEqual(s.databases, ['codimd']);
+});
