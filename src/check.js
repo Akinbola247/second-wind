@@ -9,3 +9,32 @@ async function fenced(base, launch = {}) {
   try { const browser = await chromium.launch({ ...launch, proxy }); browser.on('disconnected', close); return browser; } catch (e) { close(); throw e; }
 }
 
+const ACTIONS = ['open', 'fill', 'type', 'click', 'dblclick', 'press', 'hold', 'drag', 'upload', 'reload', 'wait'];
+const ASSERTS = ['see', 'js', 'changed'];
+const isAssert = (s) => ASSERTS.some((k) => k in s);
+export const GRADES = {
+  strong: 'Typed a one-off word and saw it come back after a reload, or on another user\'s screen',
+  works: 'Did something in the page and saw the result',
+  opens: 'The page opened and stayed up, but nothing was exercised',
+};
+
+export function validate(check) {
+  const steps = check?.steps;
+  if (!Array.isArray(steps) || steps.length < 2) throw new Error('check.steps needs at least an open step and a see, js or changed step');
+  if (steps.length > 30) throw new Error('check.steps is limited to 30 steps');
+  const opened = new Set();
+  steps.forEach((s, i) => {
+    const op = [...ACTIONS, ...ASSERTS].filter((k) => k in s);
+    if (op.length !== 1) throw new Error(`step ${i + 1} must have exactly one of ${[...ACTIONS, ...ASSERTS].join(', ')}`);
+    const who = s.as || 'a';
+    if (op[0] === 'open') {
+      if (typeof s.open !== 'string' || !s.open.startsWith('/')) throw new Error(`step ${i + 1}: open takes a path such as "/"`);
+      opened.add(who);
+    } else if (!opened.has(who)) throw new Error(`step ${i + 1}: user "${who}" has not opened a page yet`);
+    if (['fill', 'type'].includes(op[0]) && typeof s.text !== 'string') throw new Error(`step ${i + 1}: ${op[0]} takes a selector and needs "text"`);
+  });
+  if (!steps.some(isAssert)) throw new Error('check needs at least one see, js or changed step');
+  if (steps.some((s, i) => 'changed' in s && !steps.slice(0, i).some((x) => 'drag' in x || 'click' in x || 'hold' in x || 'press' in x || 'dblclick' in x || 'upload' in x))) throw new Error('changed needs an action such as drag before it');
+  return { name: String(check.name || 'It works').replaceAll('{{token}}', 'a one-off word').slice(0, 160), steps };
+}
+
