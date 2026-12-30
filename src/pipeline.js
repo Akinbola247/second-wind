@@ -182,3 +182,13 @@ export async function rescue(job, say, { lab = labReal, chatImpl, visitImpl = vi
   return prove(job, say, { lab });
 }
 
+/** The part of a log around its last error. A server that keeps restarting ends its log on a cheerful first line. */
+export function aroundError(log, max = 1500) {
+  const i = Math.max(...[...log.matchAll(/^\s*(?:Uncaught )?\w*(?:Error|Exception)\b.*$/gm)].map((m) => m.index), -1);
+  return i < 0 ? tail(log, max) : log.slice(Math.max(0, i - 400), i - 400 < 0 ? max : i - 400 + max);
+}
+export function npmFailure(log) {
+  if (!/install exit [1-9]/.test(log)) return '';
+  const tool = /^npm error/m.test(log) ? 'npm install' : /your lock file|requires php|composer/i.test(log) ? 'composer install' : /bundle|gem|your Ruby version/i.test(log) ? 'bundle install' : /pip|wheel|No matching distribution|\bpython\b/i.test(log) ? 'pip install' : 'npm install', after = log.slice(log.search(/install exit [1-9]/)).split('\n').slice(1);
+  return `$ ${tool}\n${(tool === 'npm install' ? log.split('\n').filter((l) => /^npm error/.test(l)) : after.filter((l) => /error|could not|but your|no matching|requires|lock file/i.test(l)).map((l) => l.trim().slice(0, 300))).slice(0, 6).join('\n')}\n\n$ ${tool === 'npm install' ? 'npm start' : 'start'}\n`;
+}
