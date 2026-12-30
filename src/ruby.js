@@ -106,3 +106,10 @@ http.createServer(async (q, s) => { const u = new URL(q.url, 'http://x'); try {
   const r = await fetch('https://rubygems.org' + u.pathname); s.writeHead(r.status); s.end(Buffer.from(await r.arrayBuffer()));
 } catch (e) { s.writeHead(502); s.end(e.message); } }).listen(Number(port), '127.0.0.1');`;
 
+const q = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
+/** The runtime: that Ruby, ready built, at the address it was built for. */
+export function rubyRuntime(r) {
+  const at = RUBY_BY_DATE.find((x) => x[1] === r.ruby), v = r.ruby;
+  return [`echo "-- runtime: ruby ${v}"`, `mkdir -p "$ROOT/ruby" && curl -fsSL https://github.com/ruby/ruby-builder/releases/download/toolcache/ruby-${v}-ubuntu-${at[2] || '24.04'}.tar.gz | tar xz -C "$ROOT/ruby" --strip-components=1`,
+    `sudo mkdir -p /opt/hostedtoolcache/Ruby/${v} && sudo ln -sfn "$ROOT/ruby" /opt/hostedtoolcache/Ruby/${v}/x64`];
+}
