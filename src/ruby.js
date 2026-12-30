@@ -10,3 +10,7 @@ export const RUBY_BY_DATE = [
 ];
 export const RUBIES = RUBY_BY_DATE.map((x) => x[1]);
 const line = (v) => Number(v.split('.')[0]) * 100 + Number(v.split('.')[1] || 0), inLine = (n) => RUBIES.find((v) => line(v) === n);
+// The newest Ruby each Rails still runs on. Later ones removed things it uses.
+const RAILS_TOP = [['3.2', 109], ['4.0', 201], ['4.2', 203], ['5.0', 204], ['5.2', 206], ['6.1', 207], ['7.0', 300], ['7.1', 302]];
+const older = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); return x[0] !== y[0] ? x[0] < y[0] : (x[1] || 0) < (y[1] || 0); };
+
