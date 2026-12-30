@@ -43,3 +43,44 @@ export function firstPhp(s, repoDate) {
   return { recipe: { php, node, before: p.composer && !p.lock ? day(date, 3) : null, manager: 'npm', native, dropDev: false, composer: !!p.composer && !p.vendored, databases, users, hosts: (p.hosts || []).filter((h) => /^[a-z][\w-]*$/i.test(h) && h !== 'localhost'), add: [], services, dir: root, fixes, env, start: `php -S 0.0.0.0:${port} -t ${site} "$ROOT/router.php"`, port, home: true }, why };
 }
 
+/** Apache's rewrite rules, followed by PHP's own small web server. Files come first, then the nearest .htaccess decides. */
+export const ROUTER = `<?php
+// Written by Second Wind. PHP's own web server does not read .htaccess, so this follows the rewrite rules in it.
+$sw = array('root' => rtrim(str_replace('\\\\', '/', $_SERVER['DOCUMENT_ROOT']), '/'), 'path' => ltrim(urldecode(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)), '/'));
+if (preg_match('#(^|/)\\\\.(ht|git|env)#', $sw['path'])) { http_response_code(404); return true; }
+if ($sw['path'] !== '' && is_file($sw['root'] . '/' . $sw['path'])) return false;
+$sw['dir'] = trim($sw['path'], '/'); while ($sw['dir'] !== '' && !is_file($sw['root'] . '/' . $sw['dir'] . '/.htaccess')) $sw['dir'] = strpos($sw['dir'], '/') ? substr($sw['dir'], 0, strrpos($sw['dir'], '/')) : '';
+$sw['file'] = $sw['root'] . ($sw['dir'] === '' ? '' : '/' . $sw['dir']) . '/.htaccess'; $sw['to'] = null; $sw['skip'] = false; $sw['cond'] = true; $sw['any'] = false; $sw['on'] = false;
+$sw['here'] = $sw['dir'] === '' ? $sw['path'] : (string) substr($sw['path'], strlen($sw['dir']) + 1); $sw['q'] = isset($_SERVER['QUERY_STRING']) ? $_SERVER['QUERY_STRING'] : '';
+if (is_file($sw['file']) && !is_file($sw['root'] . '/' . rtrim($sw['path'], '/') . '/index.php') || ($sw['path'] === '' && is_file($sw['file']) && !is_file($sw['root'] . '/index.php') && !is_file($sw['root'] . '/index.html'))) foreach (file($sw['file']) as $sw['line']) {
+  $sw['p'] = preg_split('/\\\\s+/', trim($sw['line'])); $sw['w'] = strtolower($sw['p'][0]);
+  if ($sw['w'] === 'rewriteengine') $sw['on'] = strtolower($sw['p'][1]) === 'on';
+  if (!$sw['on']) continue;
+  if ($sw['w'] === 'rewritecond' && count($sw['p']) > 2) {
+    $sw['full'] = $sw['root'] . '/' . $sw['path']; $sw['subject'] = strtr(trim($sw['p'][1], '"'), array('%{REQUEST_FILENAME}' => $sw['full'], '%{SCRIPT_FILENAME}' => $sw['full'], '%{DOCUMENT_ROOT}' => $sw['root'], '%{REQUEST_URI}' => '/' . $sw['path'], '%{QUERY_STRING}' => $sw['q'], '%{HTTP_HOST}' => $_SERVER['HTTP_HOST'], '%{REQUEST_METHOD}' => $_SERVER['REQUEST_METHOD'], '%{HTTPS}' => 'off'));
+    $sw['t'] = trim($sw['p'][2], '"'); $sw['not'] = $sw['t'][0] === '!'; if ($sw['not']) $sw['t'] = substr($sw['t'], 1);
+    $sw['yes'] = $sw['t'] === '-f' ? is_file($sw['subject']) : ($sw['t'] === '-d' ? is_dir($sw['subject']) : ($sw['t'] === '-l' ? is_link($sw['subject']) : ($sw['t'] === '-s' ? is_file($sw['subject']) && filesize($sw['subject']) > 0 : (bool) @preg_match('#' . str_replace('#', '\\\\#', $sw['t']) . '#' . (isset($sw['p'][3]) && stripos($sw['p'][3], 'NC') !== false ? 'i' : ''), $sw['subject'])))); if ($sw['not']) $sw['yes'] = !$sw['yes'];
+    $sw['or'] = isset($sw['p'][3]) && stripos($sw['p'][3], 'OR') !== false; if ($sw['yes']) $sw['any'] = true; if (!$sw['or']) { $sw['cond'] = $sw['cond'] && $sw['any']; $sw['any'] = false; }
+  }
+  if ($sw['w'] === 'rewriterule' && count($sw['p']) > 2) {
+    $sw['flags'] = isset($sw['p'][3]) ? strtoupper($sw['p'][3]) : ''; $sw['t'] = trim($sw['p'][1], '"'); $sw['not'] = $sw['t'][0] === '!'; if ($sw['not']) $sw['t'] = substr($sw['t'], 1);
+    $sw['yes'] = (bool) @preg_match('#' . str_replace('#', '\\\\#', $sw['t']) . '#' . (strpos($sw['flags'], 'NC') !== false ? 'i' : ''), $sw['here'], $sw['m']); if ($sw['not']) { $sw['yes'] = !$sw['yes']; $sw['m'] = array(); }
+    if ($sw['cond'] && $sw['yes'] && $sw['p'][2] !== '-') {
+      $sw['new'] = trim($sw['p'][2], '"'); for ($sw['i'] = 9; $sw['i'] >= 0; $sw['i']--) $sw['new'] = str_replace(array('$' . $sw['i'], '%{QUERY_STRING}'), array(isset($sw['m'][$sw['i']]) ? $sw['m'][$sw['i']] : '', $sw['q']), $sw['new']);
+      if (preg_match('/\\\\bR(=\\\\d+)?\\\\b/', $sw['flags'])) { header('Location: ' . (preg_match('#^(https?:|/)#', $sw['new']) ? $sw['new'] : '/' . ($sw['dir'] === '' ? '' : $sw['dir'] . '/') . $sw['new']), true, 302); return true; }
+      $sw['abs'] = $sw['new'] !== '' && $sw['new'][0] === '/'; $sw['b'] = explode('?', $sw['new'], 2); $sw['here'] = $sw['b'][0]; if (isset($sw['b'][1])) $sw['q'] = $sw['b'][1] . (strpos($sw['flags'], 'QSA') !== false && $sw['q'] !== '' ? '&' . $sw['q'] : ''); $sw['to'] = $sw['here'];
+      if (strpos($sw['flags'], 'L') !== false || strpos($sw['flags'], 'END') !== false) break;
+    } elseif ($sw['cond'] && $sw['yes'] && strpos($sw['flags'], 'L') !== false) break;
+    $sw['cond'] = true; $sw['any'] = false;
+  }
+}
+if ($sw['to'] === null) return false;
+$sw['to'] = ltrim($sw['to'], '/'); $sw['info'] = ''; $sw['base'] = $sw['root'] . (($sw['dir'] === '' || $sw['abs']) ? '' : '/' . $sw['dir']);
+if (preg_match('#^(.*?\\\\.php)(/.*)$#', $sw['to'], $sw['m'])) { $sw['to'] = $sw['m'][1]; $sw['info'] = $sw['m'][2]; }
+if (is_dir($sw['base'] . '/' . $sw['to'])) $sw['to'] = rtrim($sw['to'], '/') . '/index.php';
+$sw['run'] = $sw['base'] . '/' . ltrim($sw['to'], '/'); if (!is_file($sw['run'])) { http_response_code(404); echo 'Not found'; return true; }
+if (strtolower(substr($sw['run'], -4)) !== '.php') { readfile($sw['run']); return true; }
+$_SERVER['QUERY_STRING'] = $sw['q']; parse_str($sw['q'], $sw['get']); $_GET = $sw['get']; $_REQUEST = $_GET + $_POST + $_REQUEST;
+$_SERVER['SCRIPT_FILENAME'] = $sw['run']; $_SERVER['SCRIPT_NAME'] = $_SERVER['PHP_SELF'] = substr($sw['run'], strlen($sw['root'])); if ($sw['info'] !== '') { $_SERVER['PATH_INFO'] = $sw['info']; $_SERVER['PHP_SELF'] .= $sw['info']; } else unset($_SERVER['PATH_INFO']);
+chdir(dirname($sw['run'])); require $sw['run'];`;
+
