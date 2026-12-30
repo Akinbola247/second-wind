@@ -71,3 +71,9 @@ const sql = own.filter((f) => /\.sql$/i.test(f)).slice(0, 25), migrations = own.
 const makes = own.filter((f) => /\.(sql|ddl)$/i.test(f) && !/(^|\/)(tests?|migrations?|node_modules)\//i.test(f) && /create\s+table/i.test(read(f, 200000)));
 const schemaFile = makes.length === 1 ? makes[0] : makes.filter((f) => /(^|[-_/])(schema|init|database|structure|tables|install|setup|create)[\w-]*\.\w+$/i.test(f)).length === 1 ? makes.find((f) => /(^|[-_/])(schema|init|database|structure|tables|install|setup|create)[\w-]*\.\w+$/i.test(f)) : null;
 const schema = schemaFile && { file: schemaFile, own: /^\s*(create\s+database|use\s+)/im.test(read(schemaFile, 200000)), mysql: /engine\s*=|auto_increment|`/i.test(read(schemaFile, 200000)) };
+const packages = own.filter((f) => path.basename(f) === 'package.json').slice(0, 12);
+const root = ['.', ...new Set(own.filter((f) => path.basename(f) === 'package.json').map((f) => path.dirname(f)))].find((d) => fs.existsSync(path.join(d, 'package.json')));
+const at = (f) => path.join(root || '.', f);
+let pkg = null; try { pkg = JSON.parse(read(at('package.json'), 200000)); } catch { /* reported as missing */ }
+const told = own.filter((f) => /(^|\/)readme[\w.]*$/i.test(f)).slice(0, 6).flatMap((f) => [...read(f, 40000).matchAll(/\bnode\s+([\w./-]+)/g)].map((m) => m[1])); // what the instructions say to run
+const entry = [pkg?.main, /(?:^|\s)(?:node|nodemon|supervisor|forever|babel-node|ts-node)\s+([\w./-]+)/.exec(pkg?.scripts?.start || '')?.[1], 'server.js', 'app.js', 'index.js', 'web.js', 'main.js', 'bin/www', 'server/index.js', 'src/server.js', ...told].filter(Boolean).flatMap((f) => [f, f + '.js', f + '/index.js']).find((f) => fs.existsSync(at(f)) && fs.statSync(at(f)).isFile());
