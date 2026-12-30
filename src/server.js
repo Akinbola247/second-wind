@@ -79,6 +79,16 @@ const allowed = (code) => !!config.accessCode && same(code || '', config.accessC
 const hits = new Map();
 const limited = (ip, max, ms) => { const now = Date.now(), h = (hits.get(ip) || []).filter((t) => now - t < ms); if (h.length >= max) return true; h.push(now); if (hits.size > 5000) hits.clear(); hits.set(ip, h); return false; }; // a refused try is not counted, so waiting always helps
 
+// Anyone may start a rescue. The limits keep a visitor from filling the machine or using up the free models for everyone else.
+const OLD = 180 * 86_400_000;
+const known = (full) => { const l = [...jobs.values()].filter((j) => j.repo.full.toLowerCase() === full.toLowerCase()); return l.find((j) => j.status === 'revived') || l.find((j) => ['queued', 'running'].includes(j.status)); };
+function refused(repo, ip) {
+  if (!(Date.now() - Date.parse(repo.born) > OLD)) return 'That repo is less than six months old. Second Wind is for projects that time has broken.';
+  if ([...jobs.values()].filter((j) => j.guest && Date.parse(j.at) > Date.now() - 86_400_000).length >= config.openRescues) return 'All of today\'s open rescues are taken. Try again tomorrow, or use an access code.';
+  if (limited(`${ip}:new`, config.eachRescues, 86_400_000)) return `You have started ${config.eachRescues} rescues today, which is the most without an access code. Try again tomorrow.`;
+  return '';
+}
+
 const card = (j) => ({ id: j.id, repo: j.repo, status: j.status, reason: j.reason, codeDate: j.codeDate, attempts: j.attempts, waitUntil: j.waitUntil, check: j.check && { name: j.check.name }, proof: j.proof && { seconds: j.proof.seconds, grade: j.proof.grade, at: j.proof.at }, control: j.control && { why: j.control.why }, live: live === j.id, liveUrl: live === j.id ? config.liveUrl : null, at: j.at });
 const full = (j) => ({ ...card(j), found: j.found, control: j.control, recipe: j.recipe, check: j.check, proof: j.proof, model: j.model, story: j.story, stretch: j.stretch, pr: j.pr, sendPr: j.sendPr, run: j.run, canPr: !!config.githubGateway });
 
@@ -99,10 +109,15 @@ export const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && p === '/api/jobs') {
       if (limited(ip, 12, 60_000)) return send(res, 429, { error: 'Too many tries. Wait a minute.' });
       const b = await readBody(req);
-      if (!allowed(b.code)) return send(res, 403, { error: b.code ? 'That access code didn\'t work. You can still bring back any project below without one.' : 'New projects need the access code. Anyone can bring back the ones below.' });
-      if (ahead() >= 3 || queue.length >= 8) return send(res, 429, { error: 'The queue is full. Try again in a few minutes.' });
-      let repo; try { repo = await lookup(parseRepo(b.repo)); } catch (e) { return send(res, 400, { error: e.message }); }
-      const job = { id: randomBytes(5).toString('hex'), at: new Date().toISOString(), repo, status: 'queued', ...(b.pr === true && config.githubGateway && { sendPr: true }) };
+      const owner = allowed(b.code);
+      if (b.code && !owner) return send(res, 403, { error: 'That access code didn\'t work.' });
+      if (b.pr === true && !owner) return send(res, 403, { error: 'Sending a pull request needs the access code.' });
+      let repo, twin; try { const full = parseRepo(b.repo); twin = !owner && known(full); if (!twin) repo = await lookup(full); } catch (e) { return send(res, 400, { error: e.message }); }
+      twin ||= !owner && known(repo.full); // it may have been renamed
+      if (twin) return send(res, 200, { id: twin.id, known: true });
+      if (owner ? queue.length >= 20 : ahead() >= 3 || queue.length >= 8) return send(res, 429, { error: 'The queue is full. Try again in a few minutes.' });
+      const no = !owner && refused(repo, ip); if (no) return send(res, 429, { error: no });
+      const job = { id: randomBytes(5).toString('hex'), at: new Date().toISOString(), repo, status: 'queued', ...(!owner && { guest: true }), ...(b.pr === true && config.githubGateway && { sendPr: true }) };
       jobs.set(job.id, job); save(job); queue.push({ job, kind: 'rescue' }); pump();
       return send(res, 202, { id: job.id });
     }
@@ -115,7 +130,7 @@ export const server = http.createServer(async (req, res) => {
         if (j.status !== 'revived') return send(res, 409, { error: 'Only revived projects can be replayed' });
         if (current?.job === j || queue.some((q) => q.job === j)) return send(res, 202, { id: j.id });
         if (limited(ip + ':r', 20, 600_000) || ahead() >= 3) return send(res, 429, { error: 'The machine is busy. Try again in a few minutes.' });
-        queue.push({ job: j, kind: 'replay' }); pump();
+        const at = queue.findIndex((q) => q.kind === 'rescue'); queue.splice(at < 0 ? queue.length : at, 0, { job: j, kind: 'replay' }); pump(); // a minute's work goes ahead of ten
         return send(res, 202, { id: j.id });
       }
       if (req.method === 'POST' && m[2] === '/pr') {
