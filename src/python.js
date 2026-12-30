@@ -30,3 +30,44 @@ const C_ALWAYS = { 'mysql-python': 'mysql-python', mysqlclient: 'mysqlclient', p
 const C_EARLY = { ...C_ALWAYS, 'psycopg2-binary': 'psycopg2', pillow: 'pillow', pil: 'pillow', lxml: 'lxml', numpy: 'numpy', scipy: 'scipy', pandas: 'pandas', matplotlib: 'matplotlib', 'scikit-learn': 'scikit-learn', gevent: 'gevent', greenlet: 'greenlet', cffi: 'cffi', cryptography: 'cryptography', bcrypt: 'bcrypt', 'py-bcrypt': 'py-bcrypt', pyzmq: 'pyzmq', ujson: 'ujson', cython: 'cython', twisted: 'twisted', regex: 'regex' };
 const plain = (n) => n.toLowerCase().replace(/_/g, '-');
 
+export function firstPython(s, repoDate, repoName = '') {
+  const p = s.py, date = p.date || s.codeDate || repoDate, why = [], root = p.root || '.', rel = (f) => path.posix.relative(root, f);
+  const python = pythonFor(date, { hint: p.hint?.version, py2: p.py2, floor: p.floor });
+  why.push(`Code last changed ${date}, so Python ${python}${p.hint ? ` (${path.posix.basename(p.hint.from)} says ${p.hint.version})` : p.py2 ? ' (it is written in Python 2)' : ''}`);
+  const files = p.requirements.map(rel), listed = p.listed.map(plain);
+  const loose = !files.length && !p.project ? fromImports(p.imports, p.modules) : [];
+  if (loose.length) why.push(`It never wrote down its packages. Its code loads ${loose.join(', ')}, so ${loose.length > 1 ? 'those are' : 'that is'} installed`);
+  const all = new Set([...listed, ...loose.map(plain), ...p.imports.map((n) => plain(PIP[n] || n))]), has = (...n) => n.some((k) => all.has(k));
+  // Some libraries load the database driver by name, so it never shows up as an import.
+  const text = p.dbText || '', spoken = /dbn\s*=\s*['"]mysql|mysql(\+mysqldb)?:\/\/|backends\.mysql/.test(text) ? ['mysql-python', 'mysqlclient'] : /dbn\s*=\s*['"]postgres|postgres(ql)?(\+psycopg2)?:\/\/|backends\.postgresql/.test(text) ? ['psycopg2', 'psycopg2-binary'] : [];
+  const driver = spoken.length && !has(...spoken, 'pymysql', 'psycopg') ? (spoken[0] === 'mysql-python' && python !== '2.7' ? 'mysqlclient' : spoken[0]) : null;
+  if (driver) all.add(driver);
+  const table = date < '2016-07-01' ? C_EARLY : C_ALWAYS, native = [...new Set([...listed, ...loose.map(plain), ...(driver ? [driver] : [])].filter((k) => table[k]).map((k) => table[k]))];
+  if (native.length) why.push(`${native.join(', ')} ${native.length > 1 ? 'have' : 'has'} C parts, so ${native.length > 1 ? 'they come' : 'it comes'} ready built for that Python`);
+  const services = [];
+  if (has('pymongo', 'mongoengine', 'flask-pymongo', 'flask-mongoengine', 'mongokit', 'motor')) { const v = mongoFor(date); services.push(`mongodb@${v}`); why.push(`It talks to MongoDB, so MongoDB ${v} from the same era`); }
+  if (has('redis', 'celery', 'rq', 'flask-redis', 'django-redis') && /redis/i.test(text + [...all].join(' '))) { services.push('redis'); why.push('It talks to Redis'); }
+  // Django projects list drivers they may not use, so the settings decide.
+  const django = !!p.manage, sqlite = django && /sqlite3/.test(text) && !/postgresql|\.mysql/.test(text);
+  if (!sqlite && has('psycopg2', 'psycopg2-binary', 'psycopg', 'asyncpg')) { const v = postgresFor(date); services.push(`postgres@${v}`); why.push(`It talks to PostgreSQL, so PostgreSQL ${v} from the same era`); }
+  else if (!sqlite && has('mysql-python', 'mysqlclient', 'pymysql', 'mysql-connector-python', 'flask-mysql')) { const v = mysqlFor(date); services.push(v); why.push(v.includes('@') ? `It talks to MySQL, so MySQL ${v.slice(6)} from the same era` : 'It talks to MySQL'); }
+  const sql = services.some((x) => /^(postgres|mysql)/.test(x)), databases = sql ? [...new Set([...(p.databases || []), ...(s.databases || [])])] : [], users = sql ? s.users || [] : [];
+  if (databases.length) why.push(`Its settings name the database ${databases.join(', ')}, so ${databases.length > 1 ? 'they are' : 'it is'} created`);
+  const setup = [], port = django ? 8000 : p.ports.find((x) => x >= 1024 && ![27017, 6379, 5432, 3306].includes(x)) || (has('web.py', 'bottle', 'cherrypy') ? 8080 : has('tornado') ? 8888 : has('fastapi', 'uvicorn') ? 8000 : 5000);
+  let start = p.entry ? `python ${rel(p.entry)}` : 'python app.py';
+  if (django) {
+    start = `python ${rel(p.manage)} runserver 0.0.0.0:${port} --noreload`;
+    const modern = p.migrations || (date >= '2015-01-01' && !listed.includes('south'));
+    // Some keep everything elsewhere and leave Django's own database empty.
+    const none = /DATABASE_ENGINE\s*=\s*['"]['"]/.test(text) && !/['"]ENGINE['"]\s*:\s*['"]\w/.test(text);
+    if (!none) setup.push({ why: 'Django creates its database tables', sh: modern && !listed.includes('south') ? `old python ${rel(p.manage)} migrate --noinput` : `old python ${rel(p.manage)} syncdb --noinput${listed.includes('south') ? ` --migrate || { echo "its migrations run in the wrong order, so the tables are made from its models instead"; old python ${rel(p.manage)} syncdb --noinput --all && old python ${rel(p.manage)} migrate --fake; }` : ''}`, setup: true });
+  } else if (p.web && !p.runs) start = p.web.replaceAll('$PORT', port).replaceAll('${PORT}', port);
+  if (/^gunicorn\b/.test(start) && !/(-b|--bind)\b/.test(start)) start += ` --bind 0.0.0.0:${port}`;
+  if (p.makesDb && !django) setup.push({ why: `Its own ${path.posix.basename(p.makesDb)} creates the database`, sh: `old python ${rel(p.makesDb)}`, setup: true });
+  // Django projects used to be imported by the name of their folder, which is the name of the repo.
+  const folder = /^[A-Za-z_]\w*$/.test(repoName) && root === '.' && (p.names || []).includes(repoName) && !p.modules.includes(repoName), env = folder ? { PYTHONPATH: '..' } : {};
+  if (folder) setup.unshift({ why: `Its code expects to live in a folder called ${repoName}`, sh: `ln -sfn app ../${repoName}`, setup: true });
+  setup.splice(folder ? 1 : 0, 0, ...schemaFix(s, services, databases, root));
+  why.push(`Packages as PyPI offered them on ${day(date, 3)}`);
+  return { recipe: { python, node: null, before: day(date, 3), requirements: files, project: !files.length && !!p.project, native, databases, users, hosts: (s.hosts || []).filter((h) => h !== 'localhost'), add: loose.filter((n) => !table[plain(n)]), services, dir: root, fixes: setup, env, start, port, home: true }, why };
+}
