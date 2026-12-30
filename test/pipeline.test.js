@@ -49,3 +49,9 @@ test('a check that only opens the page is sent back', async () => {
   const w = world({ checks: [looks, hard], outcome: (c, u) => !u }); await w.run();
   assert.equal(w.job.check.name, 'Message survives'); assert.equal(w.job.attempts, 2);
 });
+test('the log keeps the error, not the restart after it', () => {
+  const log = `listening\n${'x\n'.repeat(900)}TypeError: mime.lookup is not a function\n    at static.js\n=== start 3\n${'Warning: old\n'.repeat(200)}listening`;
+  assert.match(aroundError(log), /mime\.lookup/); assert.ok(aroundError(log).length <= 1500); assert.equal(aroundError('all fine'), 'all fine');
+  assert.match(npmFailure('install exit 1\nnpm error code ETARGET'), /ETARGET/); assert.equal(npmFailure('install exit 0'), '');
+  assert.match(npmFailure('install exit 18\nYour Ruby version is 4.0.7, but your Gemfile specified 2.2.4'), /^\$ bundle install\nYour Ruby/); assert.match(npmFailure('install exit 1\nERROR: No matching distribution found for x'), /^\$ pip install\nERROR/);
+});
