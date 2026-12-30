@@ -23,3 +23,9 @@ test('a stranger\'s repo is forked, and nothing is written to theirs but the pul
   assert.deepEqual(hub.writes().filter((c) => c.includes('/owner/')), ['POST /repos/owner/old/forks', 'POST /repos/owner/old/pulls']);
   assert.deepEqual(steps, ['Reading the project', 'Making a fork', 'Adding recover.sh to a new branch', 'Opening the pull request']);
 });
+test('a fork under another name, or one too old to have the tested commit, still works', async () => {
+  const hub = fakeGithub({ repos: { 'owner/old': { commits: ['first', 'tested'] }, 'helper/old': {}, 'helper/kept': { parent: 'owner/old', commits: ['first'], refs: { master: 'first' } } } });
+  assert.equal((await go(hub)).kind, 'pull');
+  assert.equal(script(hub, 'helper/kept'), 'echo hi'); assert.equal(hub.db.repos['helper/kept'].refs['second-wind-recover'], 'tested');
+  assert.equal(script(hub, 'helper/old'), '');
+});
