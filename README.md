@@ -4,6 +4,8 @@ Give it an old web project that no longer runs: Node, Python, Ruby or PHP. An ag
 
 **Live:** https://sw-keeper-bvher.sprites.app (press *Watch BrowserQuest, from 2012, come back*, and a dead project rebuilds itself in front of you)
 
+**Anyone can use it, with no account and no code.** Paste the address of an old public GitHub repo and press *Revive it*.
+
 Built for [Fly.io Hack-mas 2026](https://fly.io/hackmas/).
 
 ## Why
@@ -11,6 +13,14 @@ Built for [Fly.io Hack-mas 2026](https://fly.io/hackmas/).
 Old projects die even when nobody touches them. The language moves on, packages change underneath, a script on someone else's server disappears. The code is still on GitHub, but the demo link on your CV is dead, and getting it back means an evening of reading ten-year-old error messages.
 
 Coding agents can help, but they work on a machine full of leftovers and then tell you it's fixed. Second Wind never takes the agent's word for it.
+
+## Try it
+
+1. **See one come back.** Press the *Watch* link on the home page. It wipes the machine and rebuilds a finished project from its script, usually in under a minute.
+2. **Bring your own.** Paste a repo and press *Revive it*. A rescue takes about ten minutes, and its page shows each step as it happens. Come back to the same address later if you don't want to wait.
+3. **Keep the result.** You get a live link, every edit that was made, a comparison with the untouched code, and `recover.sh`, which rebuilds the project on any blank 64-bit Linux machine.
+
+The live site allows 3 new rescues a day for each visitor and 12 in all, for repos at least six months old. [Who can do what](#who-can-do-what) has the details.
 
 ## How it decides something is alive
 
@@ -195,7 +205,8 @@ With a GitHub connector on the keeper, a revived project's page can offer `recov
 | Anyone else's | A fork on the connected account, a branch there, and a pull request from it |
 | Archived, or closed to outside pull requests | The script stays in the fork, and the page links to it |
 
-- There are two ways to send one. Press the button on a revived project's page, or tick the box when you submit it, and the agent opens the pull request itself once the fix is proven. Both need the access code, and there is a limit of 10 a day.
+- There are two ways to send one, and both need the access code. Press the button on a revived project's page, or tick the box when you submit it, and the agent opens the pull request itself once the fix is proven. The limit is 10 a day.
+- Without the code, you can still take `recover.sh` from the project's page and send it to the owner from your own GitHub account.
 - The agent doesn't send one for a project that only opens and wasn't exercised any further. The button still works there.
 - Each project gets one pull request. If its owner closes it, Second Wind doesn't open another.
 - It adds one file and changes none of theirs. The branch starts at the exact commit that was tested.
