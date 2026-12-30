@@ -69,3 +69,28 @@ export async function putFile(path, content) {
   if (r.status !== 0) throw new Error(`could not write ${path}: ${r.stderr}`);
 }
 
+/**
+ * Wipe the lab, then prove it is blank. A wipe that silently did nothing must never count, so a mark is left first and has to be gone.
+ * After a quiet spell the platform can take two minutes over a wipe. The call is cut off long before that, so the lab itself is asked when it is done.
+ */
+export async function wipe({ maxMs = 300_000, pause = 2000, restore = () => spriteEnv(['sprite', 'restore', config.lab, config.blank], 90_000), ask = exec } = {}) {
+  const end = Date.now() + maxMs; let last = '', marked = false;
+  const attempt = async (cmd) => { try { return await ask(cmd); } catch (e) { last = e.message; return null; } }; // the lab does not answer while it is being replaced
+  while (Date.now() < end) {
+    if (!marked) { marked = (await attempt('touch ~/.before-wipe && echo ok'))?.stdout.trim() === 'ok'; if (!marked) { await sleep(pause); continue; } }
+    const r = await restore(), done = !!lastEvent(r.out, 'restore'), underway = !done && /timed out|timeout|in_progress/i.test(r.err + r.out);
+    if (!done) last = r.err || r.out;
+    for (let i = 0; i < (underway ? 15 : 3) && Date.now() < end; i++) {
+      const seen = await attempt('[ -e ~/.before-wipe ] && echo marked; ls -A ~ | grep -E "^(revived|found)$"; pgrep "mongod|postgres|mariadbd|mysqld|redis-server"; echo asked');
+      if (seen?.stdout.trim() === 'asked') return;
+      if (seen) last = `machine was not blank after the wipe: ${seen.stdout.trim().slice(0, 80)}`;
+      await sleep(pause);
+    }
+  }
+  throw new Error(`The machine could not be wiped. ${last.slice(0, 200)}`);
+}
+
+/**
+ * Run a script as the supervised `app` service so the keeper's browser can reach it.
+ * The supervisor restarts crashed services, which would hide a crash, so every start is counted.
+ */
