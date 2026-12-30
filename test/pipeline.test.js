@@ -90,3 +90,8 @@ test('what already passed is still proven when the models stop answering, and no
   const w = world({ checks: [soft, 'gone'], outcome: (c, untouched) => !untouched }); await w.run(); assert.equal(w.job.status, 'revived'); assert.equal(w.job.check.name, 'Click works');
   await assert.rejects(world({ checks: ['gone'], outcome: () => true }).run(), /allowance/);
 });
+
+test('files an app rewrites by itself are not the agent\'s edits, but nothing the agent could reach is missed', () => {
+  const stat = '22\t0\tlocales/en.json\n3\t1\tlib/db.js\n', r = (sh) => ({ fixes: [{ sh }], start: 'node app.js', also: [] }), n = (sh) => byAgent(stat, r(sh)).reduce((t, f) => t + f.n, 0);
+  assert.equal(n('old npm run build'), 0); assert.equal(n("sed -i 's/a/b/' lib/db.js"), 3); assert.equal(n("sed -i 's/a/b/' locales/*.json"), 25); assert.equal(n('node -e "write()"'), 25); assert.equal(n('git apply x'), 25); assert.equal(byAgent('', r('x')).length, 0);
+});
