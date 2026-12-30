@@ -94,3 +94,35 @@ function home() {
     el('footer', { class: 'wrap foot' }, el('p', {}, 'For public GitHub repos of Node, Python, Ruby and PHP web projects. Runs on two ', el('a', { href: 'https://fly.io/sprites' }, 'Fly.io Sprites'), ': one that thinks and holds no keys, and one that is wiped before every attempt.')))];
 }
 
+/* While a rescue or a replay runs */
+const factList = (list, few) => el('dl', { class: `facts ${few ? 'few' : ''}` }, list.map(([t, d]) => el('div', {}, el('dt', {}, t), d && el('dd', {}, Array.isArray(d) ? el('ul', {}, d.map((x) => el('li', {}, x))) : d))));
+const logText = (ev) => ev.map((e) => `${String(Math.round(e.t / 1000)).padStart(4)}s  ${token(plain(e.text))}${e.fixes?.length ? e.fixes.map((f) => `\n         - ${f}`).join('') : ''}`).join('\n');
+const STAGES = { rescue: ['Look at it as it was left', 'Repair it', 'Prove it on a blank machine', 'Hand it over'], replay: ['Wipe the machine', 'Rebuild it from the script', 'Use it in a browser', 'Hand it over'] };
+function rescue(j) {
+  const kind = j.run?.finished === false || j.run?.events?.length ? j.run.kind : 'rescue', h1 = el('h1'), now = el('p', { class: 'lede' }), foot = el('div', { class: 'row', style: 'gap:12px 24px;padding-top:8px' }), ground = el('section', { class: 'ground' }), stages = el('ol', { class: 'stages wrap' });
+  const list = el('ol', { class: 'tries' }), needs = el('div'), log = el('pre', { class: 'log', hidden: true, tabindex: 0, 'aria-label': 'Full log' }), clock = el('p', { class: 'beat' });
+  const toggle = el('button', { class: 'btn', 'aria-expanded': 'false', onclick: () => { log.hidden = !log.hidden; toggle.textContent = log.hidden ? 'Show the full log' : 'Hide the full log'; toggle.setAttribute('aria-expanded', String(!log.hidden)); log.scrollTop = log.scrollHeight; } }, 'Show the full log');
+  ground.append(bar(), el('div', { class: 'wrap col' }, el('p', { class: 'strong' }, el('a', { href: `https://github.com/${j.repo.full}` }, j.repo.full), j.codeDate ? `, last touched ${monthYear(j.codeDate)}` : ''), h1, now, foot));
+  let at = -1, drawn = -1;
+  const draw = (job) => {
+    const run = job.run, ev = run?.events || [], last = ev.at(-1);
+    const elapsed = run ? (run.finished ? last.t : Math.max(last?.t || 0, Date.now() + skew - run.startedAt)) / 1000 : 0, m = moment(job, job.status === 'queued' ? null : run, elapsed);
+    ground.style.setProperty('--fill', m.fill); if (h1.textContent !== m.title) { h1.textContent = m.title; say(m.title); } now.textContent = m.now;
+    if (m.at === 4) { if (at !== 4) foot.replaceChildren(job.live && job.liveUrl && el('a', { class: 'btn main', href: job.liveUrl, target: '_blank', rel: 'noopener' }, 'Open the app') || '', el('button', { class: `btn ${job.live ? '' : 'main'}`, onclick: () => { watching.delete(job.id); view = ''; paint(); scrollTo(0, 0); main.focus(); } }, last?.ok ? 'See the proof' : 'See what happened')); }
+    else { if (!clock.isConnected) foot.replaceChildren(clock); const s = Math.round(elapsed); clock.textContent = !ev.length ? 'Waiting' : kind === 'replay' ? `${seconds(s)} in` : `${s < 90 ? seconds(s) : `${Math.round(s / 60)} minutes`} in. Small projects take 3 to 10 minutes, big ones up to 40.`; }
+    if (m.at !== at) { at = m.at; stages.replaceChildren(...STAGES[kind].map((t, i) => el('li', { class: i < at ? 'was' : i === at ? 'is' : '', 'aria-current': i === at ? 'step' : null }, art('0 0 26 26', '<circle cx="13" cy="13" r="11"/><path d="M8 13.5l3.500 3.500 7-7.500"/>'), el('span', {}, t)))); }
+    if (ev.length !== drawn) {
+      drawn = ev.length; const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 60; log.textContent = logText(ev); if (stick) log.scrollTop = log.scrollHeight;
+      if (kind === 'rescue') {
+        const t = tries(ev); list.replaceChildren(...(t.length ? t.map((x) => el('li', { class: x.now ? 'now' : '' }, el('span', { class: 'n' }, String(x.n)), el('div', {}, el('strong', {}, x.idea), el('span', {}, x.learned)))) : [el('li', { class: 'now' }, el('span', { class: 'n' }, '1'), el('div', {}, el('strong', {}, 'Nothing tried yet'), el('span', {}, 'It looks and reads first.')))]));
+        const f = facts({ ...job, status: '' }, ev); needs.replaceChildren(f.length ? factList(f, true) : el('p', {}, 'Still finding out.'));
+      }
+    }
+  };
+  const other = kind === 'rescue' && projects().filter((p) => p.status === 'revived' && p.id !== j.id).sort((a, b) => rank(a) - rank(b))[0];
+  const body = kind === 'rescue' ? el('div', { class: 'wrap duo' }, el('div', { class: 'col' }, el('h2', {}, 'What the agent has tried'), list, el('div', {}, toggle), log),
+    el('div', { class: 'col', style: 'gap:32px' }, el('div', { class: 'col', style: 'gap:10px' }, el('h2', {}, 'What it seems to need'), needs), el('div', { class: 'box' }, el('strong', {}, 'You can close this page'), el('span', {}, 'The rescue carries on without you. Come back to this address for the result.'), other && el('a', { class: 'strong', href: '#' + other.id }, 'Look at a finished rescue meanwhile'))))
+    : el('div', { class: 'wrap band col' }, el('h2', { class: 'mid' }, 'The script that rebuilds it'), script(j), el('div', {}, toggle), log);
+  draw(j);
+  return Object.assign([ground, el('section', { class: 'dark' }, stages), el('section', { class: 'white' }, body)], { draw });
+}
