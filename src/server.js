@@ -79,3 +79,6 @@ const allowed = (code) => !!config.accessCode && same(code || '', config.accessC
 const hits = new Map();
 const limited = (ip, max, ms) => { const now = Date.now(), h = (hits.get(ip) || []).filter((t) => now - t < ms); h.push(now); hits.set(ip, h); if (hits.size > 5000) hits.clear(); return h.length > max; };
 
+const card = (j) => ({ id: j.id, repo: j.repo, status: j.status, reason: j.reason, codeDate: j.codeDate, attempts: j.attempts, waitUntil: j.waitUntil, check: j.check && { name: j.check.name }, proof: j.proof && { seconds: j.proof.seconds, grade: j.proof.grade, at: j.proof.at }, control: j.control && { why: j.control.why }, live: live === j.id, liveUrl: live === j.id ? config.liveUrl : null, at: j.at });
+const full = (j) => ({ ...card(j), found: j.found, control: j.control, recipe: j.recipe, check: j.check, proof: j.proof, model: j.model, story: j.story, stretch: j.stretch, pr: j.pr, sendPr: j.sendPr, run: j.run, canPr: !!config.githubGateway });
+
