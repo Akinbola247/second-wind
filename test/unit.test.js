@@ -172,3 +172,14 @@ test('the Node version the author wrote down wins over the date', () => {
   assert.equal(s({ nodeHint: { version: '10.20', from: 'Dockerfile' } }), '10.24.1'); assert.equal(s({ nodeHint: { version: '0.10', from: '.travis.yml' } }), '0.10.48');
   assert.equal(s({ pkg: { engines: { node: '8.x' } }, nodeHint: { version: '12', from: '.travis.yml' } }), '8.17.0'); assert.equal(s({}), '24.24.0');
 });
+
+test('npm start is read down to the programs it really runs', () => {
+  const pkg = (start, more = {}) => ({ scripts: { start, ...more } });
+  assert.deepEqual(readStart(pkg('PORT=8888 ./bin/db-migrate up && supervisor app.js | bunyan')), { start: 'node app.js', env: {}, also: [], before: ['PORT=8888 ./bin/db-migrate up'] });
+  assert.deepEqual(readStart(pkg('cross-env NODE_ENV=production node build/app')), { start: 'node build/app', env: { NODE_ENV: 'production' }, also: [], before: [] });
+  assert.equal(readStart(pkg('(sleep 2 && open http://localhost:3000) & ./bin/jsbin'), { runs: ['./bin/jsbin'] }).start, './bin/jsbin');
+  assert.equal(readStart(pkg('gulp'), { entry: 'server.js' }).start, 'node server.js');
+  assert.equal(readStart(pkg('npm run start'), { entry: 'a.js' }).start, 'node a.js'); // runs itself: must not loop
+  const two = readStart({ ...pkg('concurrent --kill-others "npm run web" "npm run api"', { web: 'better-npm-run web', api: 'node api.js' }), betterScripts: { web: { command: 'node web.js', env: { PORT: 8080, NODE_PATH: './src' } } } });
+  assert.deepEqual(two, { start: 'node web.js', env: { PORT: '8080', NODE_PATH: './src' }, also: [{ start: 'node api.js', env: {} }], before: [] });
+});
