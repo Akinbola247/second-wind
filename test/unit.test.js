@@ -43,3 +43,14 @@ test('rendered scripts are valid bash and keep odd values intact', () => {
   assert.ok(!renderUntouched(repo, r).includes('--before'), 'the control repairs nothing');
   assert.ok(renderUntouched(repo, r).includes('mongod'), 'the control gets the same database');
 });
+test('checks are graded by what they can prove', () => {
+  const g = (steps) => gradeOf(validate({ steps }).steps);
+  assert.equal(g([{ open: '/' }, { see: 'Hi' }]), 'opens');
+  assert.equal(g([{ open: '/' }, { fill: '#a', text: '{{token}}' }, { press: 'Enter' }, { see: '{{token}}' }]), 'works');
+  assert.equal(g([{ open: '/' }, { fill: '#a', text: '{{token}}' }, { press: 'Enter' }, { reload: true }, { see: '{{token}}' }]), 'strong');
+  assert.equal(g([{ open: '/' }, { open: '/', as: 'b' }, { type: '#a', text: '{{token}}' }, { click: '#s' }, { see: '{{token}}', as: 'b' }]), 'strong');
+  assert.equal(g([{ open: '/' }, { see: 'x' }, { reload: true }, { see: '{{token}}' }]), 'opens');
+  assert.throws(() => validate({ steps: [{ open: '/' }, { click: 'a' }] }), /at least one see/);
+  assert.throws(() => validate({ steps: [{ click: 'a' }, { see: 'x' }] }), /not opened/);
+  assert.throws(() => validate({ steps: [{ open: 'http://evil.test' }, { see: 'x' }] }), /path/);
+});
