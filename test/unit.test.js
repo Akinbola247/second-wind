@@ -84,3 +84,11 @@ test('a rate-limited model is skipped', async () => {
   assert.equal((await chat([], [], { fetchImpl })).model, b);
   assert.deepEqual(seen, [a, b]);
 });
+test('a slow model is raced, and a busy round is retried', async () => {
+  const slow = async (_, o) => { const m = JSON.parse(o.body).model; if (m === config.models[0]) await new Promise((r) => setTimeout(r, 400)); return { status: 200, json: async () => ({ choices: [{ message: { content: m } }] }) }; };
+  const first = config.models.at(0); void first;
+  const t = Date.now(); const r = await chat([], [], { fetchImpl: slow, hedgeMs: 30 });
+  assert.ok(r.model); assert.ok(Date.now() - t < 350);
+  let n = 0; const busy = async () => ({ status: 429, json: async () => (++n <= config.models.length ? { error: { message: 'busy' } } : { choices: [{ message: { content: 'ok' } }] }) });
+  assert.equal((await chat([], [], { fetchImpl: busy, pauseMs: 5 })).message.content, 'ok');
+});
