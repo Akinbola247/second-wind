@@ -112,3 +112,4 @@ h1{font-size:36px}h2{font-size:29px}.duo h2,.mid{font-size:26px}.lede{font-size:
 .dock{position:fixed;z-index:5;left:0;right:0;bottom:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:12px 20px max(12px,env(safe-area-inset-bottom));background:var(--alive);border-top:2px solid var(--ink)}
 .cta .btn,.ask .btn{width:100%}
 }
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
