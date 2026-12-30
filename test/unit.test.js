@@ -343,3 +343,10 @@ test('the PHP version: functions that are gone, then what is written down, then 
   assert.equal(phpFor('2012-01-01'), '5.4'); assert.equal(phpFor('2019-01-01', { old: 'mysql_connect' }), '5.6'); assert.equal(phpFor('2014-06-01', { old: 'mcrypt' }), '5.5'); assert.equal(phpFor('2018-06-01', { hint: '>=5.5.9' }), '7.2');
   assert.equal(phpFor('2022-06-01', { hint: '^7.3' }), '7.4'); assert.equal(phpFor('2022-06-01', { hint: '^7.3|^8.0' }), '8.1'); assert.equal(phpFor('2016-07-01', { floor: '7.4' }), '7.4');
 });
+test('an old PHP project gets its PHP, its database and its tables without being asked', () => {
+  const s = surveyOf({ 'index.php': '<?php include "includes/functions.php"; ?>', 'includes/config.php': "<?php define('DB_HOSTNAME', 'localhost'); define('DB_DATABASE', 'phurl3'); // define('DB_NAME', 'nope');", 'includes/functions.php': '<?php mysql_connect(DB_HOSTNAME, "u", "p");', 'phurl3db.sql': 'CREATE TABLE `a` (id int) ENGINE=InnoDB;', '.htaccess': 'RewriteEngine On\nRewriteRule ^([a-z0-9]+)$ go.php?alias=$1 [L]\n', 'README': 'x' });
+  assert.equal(kindOf(s), 'php'); const { recipe: r, why } = firstRecipe({ ...s, php: { ...s.php, date: '2012-10-19' } }, '2012-10-19');
+  assert.deepEqual([r.php, r.services, r.databases, r.dir], ['5.4', ['mysql@5.6.51'], ['phurl3'], '.']); assert.equal(r.fixes[0].sh, "mariadb -h 127.0.0.1 phurl3 < 'phurl3db.sql'"); assert.ok(why.some((w) => /htaccess/.test(w)));
+  const own = render(repo, r), theirs = renderUntouched(repo, r); for (const x of [own, theirs, render(repo, { ...r, php: '7.4', composer: true, before: '2020-01-01' })]) execFileSync('bash', ['-n'], { input: x });
+  assert.match(own, /php-5\.4\.tar\.zst/); assert.match(own, /export ROOT/); assert.doesNotMatch(own, /npm install/); assert.match(theirs, /php-cli/); assert.doesNotMatch(theirs, /php5-ubuntu|npm install/);
+});
