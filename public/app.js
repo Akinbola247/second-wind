@@ -185,3 +185,28 @@ function notRevived(j) {
   el('section', { class: 'white' }, el('div', { class: 'wrap band col', style: 'gap:28px' }, !fine && [el('h2', {}, 'What would help'), el('div', { class: 'three lined' }, help.map(([t, d]) => el('div', {}, el('h3', {}, t), el('p', {}, d))))], story(j), fullLog(j)))];
 }
 
+/* Drawing: a screen is built once and only rebuilt when what it shows has changed. */
+let live = null, lastScreen = '';
+async function load(id) { const j = await api(`/api/jobs/${id}`); jobs.set(id, j); return j; }
+function paint() {
+  if (!state) return;
+  const id = here(), j = id && jobs.get(id); let key, make, title = 'Second Wind: get your dead side project running again';
+  if (id && !j) return;
+  if (!id) { key = 'home' + JSON.stringify([state.jobs.map((x) => [x.id, x.status, x.live, x.proof?.seconds]), state.busy?.id]); make = home; if (view && lastScreen === 'home' && main.contains(document.activeElement) && document.activeElement.matches('input,button')) return; } // don't redraw under someone's hands
+  else {
+    const going = ['queued', 'running'].includes(j.status) || (j.run && !j.run.finished) || state.busy?.id === id; if (going) watching.add(id);
+    const screen = going || (watching.has(id) && j.run?.finished) ? 'rescue' : j.status === 'revived' ? 'revived' : 'not';
+    if (screen !== 'rescue') watching.delete(id);
+    key = screen + id + (screen === 'rescue' ? (j.run?.kind || '') : JSON.stringify([j.live, j.proof?.at, j.pr, state.busy?.id === id]));
+    make = () => ({ rescue, revived, not: notRevived })[screen](j); title = `${short(j.repo.full)}: ${screen === 'rescue' ? 'in progress' : screen === 'revived' ? 'alive' : 'not revived'} | Second Wind`;
+  }
+  if (key === view) { live?.(j); return; }
+  const parts = make(), screen = id || 'home', moved = lastScreen && lastScreen !== screen; live = parts.draw || null; view = key; main.replaceChildren(...parts.filter(Boolean)); document.title = title;
+  if (moved) { scrollTo(0, 0); main.focus({ preventScroll: true }); } lastScreen = screen;
+}
+async function tick() {
+  try { state = await api('/api/state'); if (state.now) skew = state.now - Date.now(); const id = here(); if (id) { try { await load(id); } catch (e) { if (/No such/.test(e.message)) { location.hash = ''; return; } throw e; } } paint(); }
+  catch { if (!view) main.replaceChildren(el('p', { class: 'wait' }, 'Can\'t reach the machine right now. Trying again.')); }
+}
+addEventListener('hashchange', async () => { if (/^#(projects|proof)$/.test(location.hash)) { if (lastScreen !== 'home') paint(); $(location.hash)?.scrollIntoView(); return; } paint(); await tick(); });
+(async function loop() { await tick(); setTimeout(loop, state?.busy || !state ? 1500 : 12000); })();
