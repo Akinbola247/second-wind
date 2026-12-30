@@ -86,3 +86,18 @@ const hostLines = (hosts) => (hosts.length ? ['', `echo "-- names from its docke
 const serviceFile = (svc) => (svc.run.length ? ['printf \'#!/usr/bin/env bash\\nROOT=%q\\n\' "$ROOT" > "$ROOT/services.sh"', 'cat >> "$ROOT/services.sh" <<\'SERVICES\'', ...svc.run, 'SERVICES'] : []);
 const DB_ENV = 'export PGHOST=127.0.0.1 PGUSER=postgres MYSQL_HOST=127.0.0.1 MYSQL_UNIX_PORT=/tmp/mysql.sock USER="${USER:-$(id -un)}"';
 
+function installLines(r, dir) {
+  const L = [], extra = dir === r.dir ? r.add : [];
+  if (r.manager === 'npm') {
+    if (r.bare && dir === r.dir) L.push('[ -f package.json ] || npm init -y >/dev/null');
+    if (r.dropDev) L.push('npm pkg delete devDependencies');
+    if (r.drop.length) L.push(`node -e ${q(`const f='package.json',p=JSON.parse(fs.readFileSync(f));for(const k of ${JSON.stringify(r.drop)})for(const d of ['dependencies','devDependencies','optionalDependencies'])if(p[d])delete p[d][k];fs.writeFileSync(f,JSON.stringify(p,null,2))`)}`);
+    L.push(`npm install --no-audit --no-fund --ignore-scripts --legacy-peer-deps${r.before ? ` --before=${r.before}` : ''}${extra.length ? ' ' + extra.map(q).join(' ') : ''}`);
+  } else {
+    const run = r.manager === 'yarn' ? 'npx -y yarn@1.22.22 install --frozen-lockfile --ignore-scripts --ignore-engines --non-interactive --network-timeout 60000' : `npx -y pnpm@${major(r.node) < 16 ? '6.35.1' : '8.15.9'} install --frozen-lockfile --ignore-scripts`;
+    L.push(run + (r.dropDev ? (r.manager === 'yarn' ? ' --production' : ' --prod') : ''));
+    if (extra.length) L.push(r.manager === 'yarn' ? `npx -y yarn@1.22.22 add -W --ignore-scripts --ignore-engines --non-interactive ${extra.map(q).join(' ')}` : `npx -y pnpm@8.15.9 add --ignore-scripts ${extra.map(q).join(' ')}`);
+  }
+  return L;
+}
+
