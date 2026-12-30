@@ -380,3 +380,15 @@ test('only packages that make their own files get their install step', () => {
   const line = render(repo, base).split('\n').find((l) => l.includes('install step of')), code = /\$\((node -e .*?)\); do echo/.exec(line)[1];
   assert.equal(execFileSync('bash', ['-c', code], { cwd: dir, encoding: 'utf8' }), '@a/tables\nunicode\n');
 });
+test('a page that spells out its own address still works from anywhere', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-own-')), s = render(repo, { node: '6.17.1', start: 'node a.js', port: 45151, home: true });
+  fs.writeFileSync(path.join(dir, 'front.cjs'), /<<'FRONT'\n([\s\S]*?)\nFRONT/.exec(s)[1].replace('listen(8088)', 'listen(45152)'));
+  const html = '<form action="http://localhost:45151/compose"><a href="http://127.0.0.1:45151">é</a><script>io("http://localhost:45151")</script><a href="http://localhost:9/x">', want = '<form action="/compose"><a href="/">é</a><script>io("")</script><a href="http://localhost:9/x">';
+  const app = http.createServer((q, r) => { if (q.url === '/raw') { r.writeHead(200, { 'content-type': 'text/plain' }); return r.end(html); }
+    r.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...(q.url === '/known' ? { 'content-length': Buffer.byteLength(html) } : {}) }); r.end(q.method === 'HEAD' ? undefined : html); }).listen(45151);
+  const c = spawn('node', [path.join(dir, 'front.cjs')], { stdio: 'ignore' });
+  try { for (let i = 0; i < 60; i++) { try { await fetch('http://127.0.0.1:45152/'); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+    const get = async (p, o) => (await fetch('http://127.0.0.1:45152' + p, o)).text();
+    assert.equal(await get('/known'), want); assert.equal(await get('/stream'), want); assert.equal(await get('/raw'), html); assert.equal((await fetch('http://127.0.0.1:45152/known', { method: 'HEAD' })).status, 200);
+  } finally { c.kill(); app.close(); app.closeAllConnections(); }
+});
