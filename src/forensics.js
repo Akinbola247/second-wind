@@ -156,3 +156,13 @@ export function mechanicalFixes(s) {
   return fixes;
 }
 
+/** Compile the styles the author forgot to commit. If it can't be done, say so and carry on: the app may still work. */
+export function styleFix(s) {
+  const root = s.root || '.', q = (x) => `'${x}'`;
+  return (s.unbuilt || []).map((f) => path.posix.relative(root, f)).filter((f) => /^[\w./ -]+$/.test(f) && !f.startsWith('..')).map((f) => {
+    const css = f.replace(/\.\w+$/, '.css'), bower = /^[\w./-]+$/.test(s.bowerDir || '') ? s.bowerDir : 'bower_components';
+    const run = /\.less$/i.test(f) ? `npx -y less@3.13.1 --include-path=${q(bower)} ${q(f)} ${q(css)}` : `npx -y sass@1.32.13 --quiet --no-source-map --load-path=${q(bower)} --load-path=node_modules ${q(f)} ${q(css)}`;
+    return { why: `The page asks for ${path.posix.basename(css)}, which was never committed. Built it from ${path.posix.basename(f)}`, sh: `${run} || echo "could not build ${path.posix.basename(css)}"` };
+  });
+}
+
