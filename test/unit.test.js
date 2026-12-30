@@ -73,3 +73,8 @@ test('first recipe explains itself', () => {
   assert.ok(why.length >= 4);
   assert.throws(() => firstRecipe({ pkg: null }, '2020-01-01'), /package.json/);
 });
+test('platform output and model output are parsed defensively', () => {
+  assert.equal(lastEvent('noise\n{"type":"exec","exit_status":3}\n{"type":"x"}', 'exec').exit_status, 3);
+  assert.equal(lastEvent('nothing', 'exec'), null);
+  assert.deepEqual(parseArgs('{"recipe":"{\\"node\\":\\"1\\"}"}').recipe, { node: '1' });
+});
