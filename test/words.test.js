@@ -52,3 +52,10 @@ test('each moment of a run moves the page forward', () => {
   assert.match(moment(job, { kind: 'replay', finished: true, events: [{ k: 'done', ok: false, text: 'x' }] }, 5).title, /did not work/);
   assert.match(meaning(job), /after a reload/); assert.equal(step({ wait: 5 }), null);
 });
+
+test('a Python project is described as one', () => {
+  const j = { status: 'revived', recipe: { python: '2.7', native: ['psycopg2'], home: true, before: '2013-08-10', services: ['mysql@5.6.51'], fixes: [] }, story: [
+    { k: 'clue', text: 'Code last changed 2013-08-07, so Python 2.7 (it is written in Python 2)' }, { k: 'clue', text: 'psycopg2 has C parts, so it comes ready built for that Python' }, { k: 'clue', text: 'It talks to MySQL, so MySQL 5.6.51 from the same era' }, { k: 'clue', text: 'Packages as PyPI offered them on 2013-08-10' }] };
+  const f = facts(j), names = f.map(([n]) => n); assert.deepEqual([names[0], names[1], names[2]], ['Python 2.7', 'psycopg2', 'MySQL 5.6.51']);
+  assert.match(f[0][1], /, and it is written in Python 2\.$/); assert.match(f[3][1], /as PyPI offered/); assert.equal(names.filter((n) => /MySQL|psycopg2/.test(n)).length, 2); assert.ok(names.includes('A front door'));
+});
