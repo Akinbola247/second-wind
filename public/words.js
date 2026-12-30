@@ -48,3 +48,31 @@ export const crashText = (log) => {
   return (end < 0 ? shown : shown.slice(0, end + 1)).join('\n');
 };
 
+const clue = (t) => {
+  let m;
+  if ((m = /^Code last changed (\S+), so (Node|Python|Ruby|PHP) (\S+)(?: \((.*)\))?/.exec(t))) return [`${m[2]} ${m[3]}`, `The code was last changed on ${day(m[1])}${m[4] ? `, and ${m[4]}` : ''}.`];
+  if ((m = /^Code last changed (\S+)\. It is pages only/.exec(t))) return ['A small file server', `It is pages only, last changed on ${day(m[1])}, with no server of its own.`];
+  if ((m = /^(.+?) (?:has|have) (C(?:\+\+)? parts), so/.exec(t))) return [m[1], `Has ${m[2]}. ${/ready built/.test(t) ? 'Taken ready built for that version of Python.' : 'Built again for that version of Node.'}`];
+  if ((m = /^It is built on (.+)/.exec(t))) return [m[1], 'The framework it was written with, in the version it asks for.'];
+  if (/^Its addresses are rewritten by Apache/.test(t)) return ['A small router', 'Its addresses rely on Apache rules in .htaccess. The router follows the same rules.'];
+  if ((m = /^It is a Rails (\S+) app/.exec(t))) return [`Rails ${m[1]}`, 'It runs on the version it was written for, not on a newer one.'];
+  if ((m = /^(\S+) (\S+) was withdrawn from RubyGems, so (\S+) takes/.exec(t))) return [`${m[1]} ${m[3]}`, `Version ${m[2]} was withdrawn from RubyGems. This is the closest one after it.`];
+  if (/^therubyracer no longer compiles/.test(t)) return ['Node builds its scripts', 'It asked for therubyracer, a JavaScript engine inside Ruby that no longer compiles. Node does the same job.'];
+  if ((m = /^Its pages are built with webpack, so (Node \S+)/.exec(t))) return [`${m[1]} as well`, 'Its pages are built with webpack.'];
+  if ((m = /^It never wrote down its packages\. Its code loads (.+?), so/.exec(t))) return ['A list of packages', `It never wrote one down. Its code loads ${m[1]}.`];
+  if ((m = /^Its settings name the database (.+?), so/.exec(t))) return [`Database ${m[1]}`, 'Its settings name it, so it is created before the start.'];
+  if ((m = /^npm start runs (\d+) programs: (.+)/.exec(t))) return [`${cap(count(Number(m[1])))} processes`, `It starts ${m[2]}.`];
+  if ((m = /^(\S+) was deleted from npm, so it is taken from its source at (\S+)/.exec(t))) return [`${m[1]}, from its source`, `It was deleted from npm. The code still exists at ${m[2]}.`];
+  if ((m = /^(\S+) is asked for as ">0"/.exec(t))) return [`Any version of ${m[1]}`, 'The project asks for ">0". npm once read that as any version, and now reads it as 1.0 or later.'];
+  if ((m = /^(.+) (?:was|were) not on npm yet that day/.exec(t))) return ['A later install date', `${m[1]} came out after the last change to the code.`];
+  if ((m = /^Its server only speaks to the page over a socket.*\((.+)\)/.exec(t))) return ['Nothing served its pages', `Its server only answers the page's live connection. The page itself is ${m[1]}.`];
+  if (/^It prepares its database before starting/.test(t)) return ['Database set up first', 'Its own start command does this too.'];
+  if ((m = /^It talks to (\w+), so (.+?)(?: from the same era)?$/.exec(t))) return [m[2], `It keeps its data in ${m[1]}, so it got a version from the same years.`];
+  if ((m = /^It talks to (\w+)$/.exec(t))) return [m[1], `It keeps its data in ${m[1]}.`];
+  if ((m = /^Packages as (npm|PyPI|RubyGems|Packagist) offered them on (\S+)/.exec(t))) return [`Packages from ${day(m[2])}`, `Installed as ${m[1]} offered them on that day, not as they are now.`];
+  if (/^Development tools left out/.test(t)) return ['No development tools', 'Nothing here builds with them, and they are the first thing to stop installing.'];
+  if ((m = /^The port is fixed in the code: (\d+)/.exec(t))) return [`Port ${m[1]}`, 'It is fixed in the code.'];
+  if ((m = /^It has no package\.json\. (.*)/.exec(t))) return ['A list of packages', `It has no package.json. ${m[1].replace(/\.?$/, '.')}`];
+  if ((m = /^(\S+) is listed as a development tool/.exec(t))) return [m[1], cap(t.slice(m[1].length + 1).replace(/^is /, 'It is ').replace(/\.?$/, '.'))];
+  return [cut(dates(t), 90), t.length > 90 ? dates(t) : ''];
+};
