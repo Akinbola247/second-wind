@@ -84,3 +84,9 @@ $_SERVER['QUERY_STRING'] = $sw['q']; parse_str($sw['q'], $sw['get']); $_GET = $s
 $_SERVER['SCRIPT_FILENAME'] = $sw['run']; $_SERVER['SCRIPT_NAME'] = $_SERVER['PHP_SELF'] = substr($sw['run'], strlen($sw['root'])); if ($sw['info'] !== '') { $_SERVER['PATH_INFO'] = $sw['info']; $_SERVER['PHP_SELF'] .= $sw['info']; } else unset($_SERVER['PATH_INFO']);
 chdir(dirname($sw['run'])); require $sw['run'];`;
 
+const q = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
+const EXT = 'json ctype iconv tokenizer mbstring dom simplexml xml xmlreader xmlwriter curl fileinfo gd exif gettext intl bcmath calendar ftp gmp bz2 posix phar sockets soap xsl zip mysqlnd mysqli mysql pdo pdo_mysql sqlite3 pdo_sqlite pgsql pdo_pgsql mcrypt msgpack igbinary redis mongo mongodb tidy shmop sysvsem sysvshm sodium'.split(' ');
+const LIBS = 'libxml2 libicu74 libzip4t64 libpq5 libonig5 libargon2-1 libpng16-16t64 libjpeg-turbo8 libfreetype6 libfontconfig1 libtiff6 libwebp7 libwebpmux3 libwebpdemux2 libxpm4 libheif1 libavif16 libimagequant0 libraqm0 libmcrypt4 libcurl4t64 libxslt1.1 libtidy5deb1 libsodium23 libreadline8t64 libedit2 libgmp10 libsasl2-2';
+const INI = ['date.timezone=UTC', 'output_buffering=4096', 'short_open_tag=On', 'memory_limit=512M', 'upload_max_filesize=20M', 'post_max_size=25M', 'display_errors=Off', 'log_errors=On', 'error_reporting=E_ALL & ~E_DEPRECATED & ~E_STRICT & ~E_NOTICE & ~E_WARNING'];
+const SOCK = ['mysql.default_socket=/tmp/mysql.sock', 'mysqli.default_socket=/tmp/mysql.sock', 'pdo_mysql.default_socket=/tmp/mysql.sock', 'session.save_path=/tmp'];
+
