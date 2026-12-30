@@ -29,3 +29,11 @@ test('a fork under another name, or one too old to have the tested commit, still
   assert.equal(script(hub, 'helper/kept'), 'echo hi'); assert.equal(hub.db.repos['helper/kept'].refs['second-wind-recover'], 'tested');
   assert.equal(script(hub, 'helper/old'), '');
 });
+test('an archived or closed project keeps the script in the fork and is never sent a pull request', async () => {
+  for (const [repo, why] of [[{ archived: true }, 'archived'], [{ pulls: false }, 'closed'], [{ policy: 'collaborators_only' }, 'closed'], [{ refuse: 'blocked' }, 'refused']]) {
+    const hub = fakeGithub({ repos: { 'owner/old': repo } }), r = await go(hub);
+    assert.deepEqual([r.kind, r.url, r.why], ['fork', 'https://github.com/helper/old/tree/second-wind-recover', why]);
+    assert.equal(script(hub, 'helper/old'), 'echo hi'); assert.equal(hub.db.pulls.length, 0);
+    assert.equal(hub.db.calls.includes('POST /repos/owner/old/pulls'), why === 'refused');
+  }
+});
