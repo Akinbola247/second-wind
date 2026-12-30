@@ -122,3 +122,12 @@ test('forgotten styles are built, and a failed build does not stop the rescue', 
   assert.match(f.sh, /sass@.*--load-path='app\/bower_components'.*'app\/styles\/main\.scss' 'app\/styles\/main\.css' \|\| echo/);
   assert.match(styleFix({ unbuilt: ['a.less'] })[0].sh, /less@/); assert.deepEqual(styleFix({}), []);
 });
+
+test('a wipe counts only when the mark is gone, however long the platform takes', async () => {
+  const lab = (slow, works = true) => { let files = new Set(['revived']), calls = 0, left = slow; return { calls: () => calls, pause: 1,
+    restore: async () => { calls++; if (left > 0) return { out: '', err: calls === 1 ? 'bridge round trip timed out' : 'rootfs_operation_in_progress' }; if (works) files = new Set(); return { out: '{"type":"restore"}', err: '' }; },
+    ask: async (cmd) => { if (cmd.startsWith('touch')) { files.add('mark'); return { stdout: 'ok\n' }; } if (left > 0 && --left === 0) files = new Set(); if (left % 3 === 1) throw new Error('lab exec failed'); return { stdout: [files.has('mark') && 'marked', files.has('revived') && 'revived', 'asked'].filter(Boolean).join('\n') }; } }; };
+  const quick = lab(0); await wipe(quick); assert.equal(quick.calls(), 1);
+  const slow = lab(20); await wipe(slow); assert.ok(slow.calls() <= 2);
+  await assert.rejects(wipe({ ...lab(0, false), maxMs: 60 }), /could not be wiped/);
+});
