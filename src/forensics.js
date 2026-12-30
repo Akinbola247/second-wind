@@ -166,3 +166,11 @@ export function styleFix(s) {
   });
 }
 
+/** A page that calls http://localhost only ever worked on its author's computer. Calls to other ports are left alone. */
+export function homeFix(s, port) {
+  const ports = new Set([port, ...(s.ports || [])]), files = [...new Set((s.homeCalls || []).filter((c) => ports.has(c.port)).map((c) => path.posix.relative(s.root || '.', c.file)))].filter((f) => /^[\w./ -]+$/.test(f) && !f.startsWith('..'));
+  if (!files.length) return [];
+  const which = [...new Set(s.homeCalls.filter((c) => ports.has(c.port)).map((c) => c.port))];
+  return [{ why: `The page calls http://localhost:${which[0]}, which was the author's own computer. It now calls the address it was opened on`, sh: `sed -i -E 's#https?://(localhost|127\\.0\\.0\\.1):(${which.join('|')})##g' ${files.map((f) => `'${f}'`).join(' ')}` }];
+}
+
