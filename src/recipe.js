@@ -181,3 +181,22 @@ export function render(repo, recipe) {
   return L.join('\n') + '\n';
 }
 
+/** The control: clone, install, set up and start on today's software, with the same databases and settings, and nothing repaired. */
+export function renderUntouched(repo, recipe, own = {}) {
+  const r = normalise(recipe), svc = serviceLines(r.services, r), setup = r.fixes.filter((f) => f.setup);
+  const env = Object.fromEntries(Object.entries(r.env).filter(([k, v]) => !/^NODE_(OPTIONS|PATH)$/.test(k) || own[k] === v)); // those two are repairs, unless the project sets them itself
+  const install = r.manager === 'yarn' ? 'npx -y yarn@1.22.22 install --non-interactive' : r.manager === 'pnpm' ? 'npx -y pnpm@latest install' : 'npm install --no-audit --no-fund';
+  return ['#!/usr/bin/env bash', 'ROOT="$HOME/found"; mkdir -p "$ROOT"; cd "$ROOT"', ...svc.install, ...serviceFile(svc), ...hostLines(r.hosts),
+    `git clone -q https://github.com/${repo.full}.git app && cd app && git checkout -q ${repo.sha}`, `cd ${inApp(r.dir)}`,
+    // With nothing written down, a person would install what the code loads. So does the control.
+    ...(r.python ? pythonUntouched(r) : r.ruby ? rubyUntouched(r) : r.php ? [...phpUntouched(r), ...routerLines] : [...(r.bare ? ['npm init -y >/dev/null 2>&1'] : []),
+    `${install}${r.bare ? ' ' + r.add.map((a) => q(a.replace(/(.)@.*$/, '$1'))).join(' ') : ''} > "$ROOT/install.log" 2>&1; echo "install exit $?"; grep -m6 "npm error" "$ROOT/install.log"`]),
+    ...r.installs.map((d) => `(cd ${inApp(d)} && ${install} >> "$ROOT/install.log" 2>&1)`),
+    // The steps any new user of the project would follow, on today's Node.
+    ...(setup.length ? [...(svc.run.length ? [DB_ENV, 'bash "$ROOT/services.sh"'] : []), 'old() { "$@"; }; export -f old', ...Object.entries(env).map(([k, v]) => `export ${k}=${q(v)}`),
+      ...setup.map((f) => `timeout 240 bash -c ${q(f.sh)} > "$ROOT/setup.log" 2>&1 || { echo "setup step failed: "${q(oneLine(f.why))}; grep -m4 -iE "error" "$ROOT/setup.log"; }`)] : []),
+    ...frontFile(r), 'printf \'#!/usr/bin/env bash\\nROOT=%q\\n\' "$ROOT" > "$ROOT/run.sh"', 'cat >> "$ROOT/run.sh" <<\'RUN\'', ...(r.python ? ['export PATH="$ROOT/venv/bin:$PATH"'] : []),
+    // Old apps bind to "localhost" and expect IPv4. Without this the control could fail for a reason that is not the project's.
+    'export NODE_OPTIONS=--dns-result-order=ipv4first', ...runLines(r, svc, env), ...Object.entries({ PORT: String(r.port), ...env }).map(([k, v]) => `export ${k}=${q(v)}`), startLine(r.start), 'RUN', 'exit 0'].join('\n') + '\n';
+}
+
