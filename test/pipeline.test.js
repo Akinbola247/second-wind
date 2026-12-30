@@ -41,3 +41,7 @@ test('an app that crashes and restarts during the check has failed', async () =>
   const w = world({ checks: [hard, null], outcome: () => true, crashes: 1 }); await w.run();
   assert.equal(w.job.status, 'beyond');
 });
+test('passing once is not enough when the replay fails', async () => {
+  let n = 0; const w = world({ checks: [hard], outcome: (c, u) => !u && n++ === 0 }); await w.run();
+  assert.equal(w.job.status, 'beyond'); assert.match(w.job.reason, /not when replayed/);
+});
