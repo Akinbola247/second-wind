@@ -18,3 +18,12 @@ const go = (id) => { location.hash = id; };
 const seconds = (n) => `${n} second${n === 1 ? '' : 's'}`;
 const shot = (j) => `/shots/${j.id}-alive.jpg?${encodeURIComponent(j.proof?.at || '')}`; // a new proof takes a new picture
 
+const bar = (home) => el('header', { class: 'bar wrap' }, el('a', { class: 'mark', href: '#', 'aria-label': 'Second Wind, home' }, el('span', {}, 'Second'), el('b', {}, 'Wind')),
+  el('nav', { 'aria-label': 'Page' }, home ? [el('a', { href: '#projects' }, 'Projects'), el('a', { href: '#proof', class: 'far' }, 'How it\'s proven')] : el('a', { href: '#' }, 'All projects')));
+
+async function bringBack(j, button) {
+  if (button) { button.disabled = true; button.textContent = 'Starting'; }
+  try { await api(`/api/jobs/${j.id}/replay`, {}); watching.add(j.id); jobs.delete(j.id); view = ''; if (here() === j.id) await tick(); else go(j.id); }
+  catch (e) { if (button) { button.disabled = false; button.textContent = e.message; } say(e.message); }
+}
+
