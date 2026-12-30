@@ -203,3 +203,11 @@ test('the Python version: what is written down, then Python 2 syntax, then the d
   assert.equal(pythonFor('2019-01-01', { hint: '2.7.6' }), '2.7'); assert.equal(pythonFor('2019-01-01', { py2: true }), '2.7'); assert.equal(pythonFor('2013-01-01'), '2.7');
   assert.equal(pythonFor('2013-01-01', { hint: '3.3' }), '3.5'); assert.equal(pythonFor('2020-06-01'), '3.8'); assert.equal(pythonFor('2016-10-01', { floor: '3.6' }), '3.6'); assert.equal(pythonFor('2021-06-01', { hint: '3.6' }), '3.6');
 });
+test('a Python project gets its driver, its tables and its own database without being asked', () => {
+  const { recipe: r } = firstPython({ schema: { file: 'schema.sql', mysql: true }, py: { ...PY, framework: 'web', entry: 'forum.py', runs: true, imports: ['web', 'os', 'model', 'markdown'], modules: ['model'], py2: true, dbText: "db = web.database(dbn='mysql', db='forum')", databases: ['forum'] } }, '2013-08-07');
+  assert.deepEqual([r.python, r.start, r.port, r.home], ['2.7', 'python forum.py', 8080, true]); assert.deepEqual(r.add, ['web.py', 'Markdown']); assert.deepEqual(r.native, ['mysql-python']);
+  assert.deepEqual(r.services, ['mysql@5.6.51']); assert.equal(r.fixes[0].sh, "mariadb -h 127.0.0.1 forum < 'schema.sql'");
+  for (const s of [render(repo, r), renderUntouched(repo, r)]) execFileSync('bash', ['-n'], { input: s });
+  assert.match(render(repo, r), /'python=2\.7' 'pip<20\.3' 'setuptools<58' 'wheel' 'mysql-python'/); assert.doesNotMatch(render(repo, r), /npm install/);
+  assert.match(renderUntouched(repo, r), /python3 -m venv/); assert.doesNotMatch(renderUntouched(repo, r), /pypi-asof|micromamba|npm install/);
+});
