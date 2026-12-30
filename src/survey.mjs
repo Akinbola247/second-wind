@@ -35,3 +35,9 @@ for (const f of own.filter((x) => /\.(jsx?|tsx?|mjs|vue|coffee)$/i.test(x)).slic
   const real = folded.get((want + end).toLowerCase()).split('/');
   (want + end).split('/').forEach((part, i) => { const at = real.slice(0, i), actual = [...at, real[i]].join('/'); if (part !== real[i] && !caseClash.some((c) => c.actual === actual && c.asks === [...at, part].join('/'))) caseClash.push({ page: f, asks: [...at, part].join('/'), actual, code: true }); });
 }
+// Browser code that calls the author's own computer.
+const homeCalls = own.filter((f) => pages.includes(f) || (/\.(js|coffee)$/i.test(f) && /(^|\/)(public|static|client|www|assets|resources|app\/scripts|js)\//i.test(f)))
+  .flatMap((f) => [...new Set([...read(f, 400000).matchAll(/https?:\/\/(?:localhost|127\.0\.0\.1)(?::(\d+))?/g)].map((m) => Number(m[1] || 80)))].map((port) => ({ file: f, port }))).slice(0, 20);
+// A socket address glued together from a host and a port only worked on the author's network.
+const socketCalls = own.filter((f) => /\.(js|coffee|html?)$/i.test(f) && front.test(f) || pages.includes(f)).slice(0, 400)
+  .flatMap((f) => [...read(f, 400000).matchAll(/(['"])wss?:\/\/\1\s*\+\s*[\w.]+\s*\+\s*(['"]):\2\s*\+\s*[\w.]+/g)].map((m) => ({ file: f, text: m[0] }))).slice(0, 5);
