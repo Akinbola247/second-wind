@@ -54,3 +54,7 @@ test('checks are graded by what they can prove', () => {
   assert.throws(() => validate({ steps: [{ click: 'a' }, { see: 'x' }] }), /not opened/);
   assert.throws(() => validate({ steps: [{ open: 'http://evil.test' }, { see: 'x' }] }), /path/);
 });
+test('a fix may not plant the text the check looks for', () => {
+  assert.equal(plantedText({ fixes: [{ sh: 'echo "It works" > index.html' }] }, { steps: [{ see: 'It works' }] }), 'It works');
+  assert.equal(plantedText({ fixes: [{ sh: 'echo ok' }] }, { steps: [{ see: 'It works' }] }), null);
+});
