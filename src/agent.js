@@ -87,3 +87,10 @@ function gather(a) {
   return a;
 }
 
+const cut = (s, n) => (s.length > n ? `${s.slice(0, n / 2)}\n[... ${s.length - n} characters left out ...]\n${s.slice(-n / 2)}` : s);
+
+/** Long rescues outgrow a model's memory. Old command output is cut down; decisions and recent results stay. */
+export function trim(messages, keep = 14, max = 700) {
+  return messages.map((m, i) => (m.role === 'tool' && i < messages.length - keep && m.content.length > max ? { ...m, content: cut(m.content, max) } : m));
+}
+
