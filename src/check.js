@@ -72,3 +72,111 @@ const outline = (page) => page.evaluate(() => {
   return { at: location.pathname + location.hash, usable: [...new Set(all.map(line))].slice(0, 40), canvas: !!document.querySelector('canvas'), text: (document.body?.innerText || '').replace(/\s+/g, ' ').slice(0, 500) };
 }).catch(() => null);
 
+export async function runCheck(check, base, { shot, timeoutMs = 25_000, launch = {} } = {}) {
+  const { steps } = validate(check);
+  const token = 'wind' + Math.random().toString(36).slice(2, 8);
+  const out = { pass: false, grade: gradeOf(steps), steps: [], broken: [], bare: [], token };
+  const browser = await fenced(base, launch);
+  const pages = new Map(), quiet = new Map();
+  const note = (x) => { if (out.broken.length < 25 && !out.broken.includes(x)) out.broken.push(x.slice(0, 240)); };
+  const pageFor = async (who) => {
+    if (pages.has(who)) return pages.get(who);
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const p = await ctx.newPage();
+    p.setDefaultTimeout(timeoutMs);
+    const open = new Set(); quiet.set(p, open);
+    p.on('request', (r) => open.add(r)); for (const e of ['requestfinished', 'requestfailed']) p.on(e, (r) => open.delete(r));
+    p.on('pageerror', (e) => note(`page error: ${e.message}`));
+    p.on('response', (r) => { if (r.status() >= 400) note(`${r.status()} ${r.url().replace(base, '')}`);
+      // A server that answers every address with its home page hides missing files: a stylesheet that is really HTML.
+      const kind = r.request().resourceType(), url = r.url();
+      if (kind === 'stylesheet' && url.startsWith(base) && (r.status() >= 400 || /text\/html/.test(r.headers()['content-type'] || ''))) { const f = url.replace(base, '').split('?')[0]; if (!out.bare.includes(f)) out.bare.push(f); }
+    });
+    p.on('requestfailed', (r) => { if (!/ERR_ABORTED/.test(r.failure()?.errorText || '')) note(`failed ${r.url().replace(base, '')} ${r.failure()?.errorText || ''}`); });
+    p.on('dialog', (d) => { note(`dialog: ${d.message()}`); d.dismiss().catch(() => {}); });
+    pages.set(who, p);
+    return p;
+  };
+  // People wait for a page to settle before the next click. A script that doesn't can have its typing overwritten by a late answer.
+  const settle = async (p) => { for (let calm = 0, t = 0; calm < 3 && t < 15; t++) { calm = quiet.get(p).size ? 0 : calm + 1; await p.waitForTimeout(100); } };
+  let taken = false;
+  const photo = async (p, always) => {
+    if (p.url() === 'about:blank') return;
+    const html = await p.evaluate(() => document.contentType === 'text/html').catch(() => false);
+    if (html || always || !taken) taken = !!(await p.screenshot({ path: shot, type: 'jpeg', quality: 82 }).catch(() => null)) && html;
+  };
+  let vacuous = 0, asserts = 0, lastPage; const before = new Map();
+  try {
+    for (let i = 0; i < steps.length; i++) {
+      const s = steps[i], p = await pageFor(s.as || 'a');
+      lastPage = p;
+      if (!isAssert(s) && p.url() !== 'about:blank') await settle(p);
+      if (shot && ('open' in s || 'reload' in s)) await photo(p); // the last real page, in case the check ends on raw data
+      const label = JSON.stringify(s).replaceAll('{{token}}', token);
+      try {
+        if ('open' in s) {
+          // A form submitted a moment ago may still be loading its answer. Leaving early would cancel it.
+          if (p.url() !== 'about:blank') await p.waitForLoadState('load').catch(() => {});
+          const go = () => p.goto(base + s.open, { waitUntil: 'load', timeout: 60_000 });
+          const r = await go().catch((e) => { if (!/ERR_ABORTED|interrupted/.test(e.message)) throw e; return p.waitForTimeout(1000).then(go); });
+          if (r && r.status() >= 400) throw new Error(`HTTP ${r.status()}`);
+        } else if ('reload' in s) { await p.waitForLoadState('load').catch(() => {}); await p.reload({ waitUntil: 'load', timeout: 60_000 }); }
+        else if ('wait' in s) await p.waitForTimeout(Math.min(Number(s.wait) || 0, 10_000));
+        else if ('changed' in s) {
+          const was = before.get((s.as || 'a') + s.changed), end = Date.now() + timeoutMs;
+          let now = was;
+          while (now === was && Date.now() < end) { await p.waitForTimeout(250); now = await picture(p, s.changed); }
+          if (was === undefined || now === was) throw new Error('that part of the page looks exactly as it did before the action');
+        } else if ('see' in s || 'js' in s) {
+          asserts++;
+          const end = Date.now() + timeoutMs;
+          let ok = false, err = '';
+          while (!ok && Date.now() < end) {
+            try { ok = await holds(p, s, token); } catch (e) { err = e.message.split('\n')[0]; }
+            if (!ok) await p.waitForTimeout(250);
+          }
+          if (!ok) throw new Error(`never became true${err ? ` (${err})` : ''}; page text: ${(await p.evaluate(() => document.body?.innerText || '').catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)}`);
+        } else {
+          // If the very next expectation already holds before we act, the action proves nothing.
+          const next = steps.slice(i + 1).find(isAssert);
+          if (next && 'changed' in next && pages.has(next.as || 'a')) {
+            // Picture it before acting. Something that moves by itself can't show that the action did anything.
+            const q = pages.get(next.as || 'a'), k = (next.as || 'a') + next.changed;
+            if (!before.has(k)) { const one = await picture(q, next.changed); await q.waitForTimeout(600); const two = await picture(q, next.changed); if (one !== two) vacuous++; before.set(k, two); }
+          } else if (next && pages.has(next.as || 'a') && await holds(pages.get(next.as || 'a'), next, token).catch(() => false)) vacuous++;
+          if ('fill' in s) await (await seen(p, s.fill, timeoutMs)).fill(sub(s.text, token));
+          else if ('type' in s) { await (await seen(p, s.type, timeoutMs)).click(); await p.keyboard.type(sub(s.text, token)); }
+          else if ('click' in s) await (await seen(p, s.click, timeoutMs)).click();
+          else if ('upload' in s) { const f = fileOf(s); await p.locator(s.upload).first().setInputFiles({ name: sub(f.name, token), mimeType: f.mimeType, buffer: f.body === null ? Buffer.from(PNG, 'base64') : Buffer.from(sub(f.body, token)) }); }
+          else if ('dblclick' in s) await (await seen(p, s.dblclick, timeoutMs)).dblclick();
+          else if ('press' in s) await p.keyboard.press(s.press);
+          else if ('drag' in s) {
+            const b = await p.locator(s.drag).first().boundingBox(); if (!b) throw new Error('nothing to drag on there');
+            await p.mouse.move(b.x + b.width * 0.3, b.y + b.height * 0.3); await p.mouse.down();
+            await p.mouse.move(b.x + b.width * 0.6, b.y + b.height * 0.6, { steps: 15 }); await p.mouse.up();
+          } else if ('hold' in s) { await p.bringToFront(); await p.keyboard.down(s.hold); await p.waitForTimeout(Math.min(Number(s.ms) || 1000, 5000)); await p.keyboard.up(s.hold); }
+        }
+        out.steps.push({ step: label, ok: true });
+      } catch (e) {
+        // The browser knows why it could not act: say so, instead of only that time ran out.
+        const stuck = /element is not (enabled|editable|stable)/.exec(e.message)?.[1], over = /(<[^>]{1,120}>)[^\n]*intercepts pointer events/.exec(e.message)?.[1];
+        const text = e.message.split('\n')[0].slice(0, 600) + (stuck === 'enabled' ? ' It is there but disabled. Pages often enable a button after real key presses, so try type instead of fill, and fill in every field' : stuck ? ` It is not ${stuck}` : over ? ` It is covered by ${over}` : '');
+        out.steps.push({ step: label, ok: false, error: text });
+        out.error = `step ${i + 1} ${label}: ${text}`;
+        break;
+      }
+    }
+    if (!out.error) {
+      // Still standing after real use? Load the front page once more.
+      const r = await lastPage.context().request.get(base + (steps[0].open || '/'), { timeout: 20_000 }).catch((e) => ({ status: () => 0, e }));
+      if (r.status() === 0 || r.status() >= 500) out.error = 'the app stopped answering after the check';
+      else out.pass = true;
+    }
+    if (vacuous && out.grade === 'works') { out.grade = 'opens'; out.warning = 'An expectation was already true before the action, so the action proves nothing.'; }
+    if (lastPage) out.page = await outline(lastPage);
+    if (shot && lastPage) await lastPage.waitForTimeout(700); // let animations settle
+    if (shot && lastPage) await photo(lastPage, out.error);
+  } finally { await browser.close(); }
+  return out;
+}
+
