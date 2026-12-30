@@ -73,3 +73,24 @@ const PROOF = [
   ['A real browser uses it', 'It types a made-up word, saves it, reloads the page and looks for that word. A page that merely opens is not enough.', '<rect x="2" y="18" width="210" height="92" rx="10" fill="#fbfbf8" stroke="#1b1c19" stroke-width="4"/><path d="M2 44h210" stroke="#1b1c19" stroke-width="4"/><path d="M22 66h96M22 88h60" stroke="#1b1c19" stroke-width="7" stroke-linecap="round"/><path d="M160 62l0 44 12-11 9 19 11-5-9-18 16-2z" fill="#1b1c19" stroke="#fbfbf8" stroke-width="3" stroke-linejoin="round"/>'],
   ['The untouched copy fails', 'The same test runs on your original code. If that passes too, it was never dead, and we tell you so.', '<rect x="2" y="18" width="130" height="92" rx="10" fill="#b9bbb5" stroke="#1b1c19" stroke-width="4"/><path d="M46 46l42 42M88 46 46 88" stroke="#1b1c19" stroke-width="8" stroke-linecap="round"/><rect x="160" y="18" width="130" height="92" rx="10" fill="#fbfbf8" stroke="#1b1c19" stroke-width="4"/><path d="M198 66l18 18 36-38" fill="none" stroke="#1b1c19" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>'],
 ];
+function home() {
+  const all = projects(), back = all.filter((j) => j.status === 'revived').sort((a, b) => rank(a) - rank(b)), over = all.filter((j) => !['queued', 'running'].includes(j.status)), gone = over.filter((j) => j.status !== 'revived'), busy = state.busy;
+  const hero = back.find((j) => j.repo.full.endsWith(`/${FIRST[0]}`)) || back[0], old = hero, slot = el('div', {});
+  const again = () => { slot.replaceChildren(askForm(again)); slot.querySelector('input').focus(); };
+  slot.append(askForm(again));
+  const split = el('div', { class: `split wrap ${hero ? '' : 'alone'}` }, el('div', { class: 'col' }, el('h1', {}, 'Get your dead side project running again'), el('p', { class: 'lede' }, 'Paste a Node, Python, Ruby or PHP web project from years ago. An agent rebuilds the software it was written for, repairs it, and gives you a working link.'), slot,
+    old && el('p', {}, 'No old project handy? ', el('button', { class: 'link', onclick: (e) => bringBack(old, e.currentTarget) }, `Watch ${short(old.repo.full)}, from ${old.codeDate.slice(0, 4)}, come back`), ` in about ${old.proof.seconds} seconds.`)));
+  if (hero) { const place = el('div', { class: 'cut' }); split.append(place); load(hero.id).then((j) => place.replaceWith(compare(j))).catch(() => {}); }
+  const names = (list) => list.flatMap((j, i) => [i && (i === list.length - 1 ? ' and ' : ', '), el('a', { class: 'strong', href: '#' + j.id }, short(j.repo.full))]).filter(Boolean);
+  return [bar(true), el('section', { class: 'hero' }, split),
+    el('section', { class: 'white', id: 'projects' }, el('div', { class: 'wrap band col', style: 'gap:32px' },
+      el('div', { class: 'titled' }, el('h2', {}, headline(over.length, back.length)), el('p', {}, busy ? ['Busy right now: ', el('a', { class: 'strong', href: '#' + busy.id }, `${busy.kind === 'replay' ? 'bringing back' : 'rescuing'} ${short(busy.repo)}`), '. Watch it work.'] : back.length ? 'Pick one. The machine is wiped and the project is rebuilt while you watch, with no AI involved.' : 'Paste a repo above to rescue the first one.')),
+      back.length > 0 && el('div', { class: 'cards' }, back.map(card)),
+      gone.length > 0 && el('p', { class: 'also' }, 'Not revived: ', names(gone), '. Open it to see why.'))),
+    el('section', { class: 'yellow', id: 'proof' }, el('div', { class: 'wrap band col', style: 'gap:36px' }, el('div', { class: 'col', style: 'gap:14px' }, el('h2', {}, 'The agent doesn\'t get to say it\'s fixed'), el('p', { class: 'lede' }, 'Agents like to announce success on a machine full of leftovers. Here a project only counts as alive when it passes all three of these.')),
+      el('div', { class: 'three' }, PROOF.map(([h, p, d]) => { const s = art('0 0 340 120', d); s.setAttribute('preserveAspectRatio', 'xMinYMid meet'); return el('div', {}, s, el('h3', {}, h), el('p', {}, p)); })))),
+    el('section', { class: 'dark' }, el('div', { class: 'wrap band leave' }, el('h2', {}, 'You leave with three things'), el('dl', {},
+      [['A link that opens', 'Send it to whoever asked about that project on your CV.'], ['recover.sh', 'One readable script that rebuilds the project on any blank 64-bit Linux machine.'], ['Every edit, listed', 'Most projects need few or none. Repairs stay small: the agent can\'t rewrite your code.']].map(([t, d]) => el('div', {}, el('dt', {}, t), el('dd', {}, d))))),
+    el('footer', { class: 'wrap foot' }, el('p', {}, 'For public GitHub repos of Node, Python, Ruby and PHP web projects. Runs on two ', el('a', { href: 'https://fly.io/sprites' }, 'Fly.io Sprites'), ': one that thinks and holds no keys, and one that is wiped before every attempt.')))];
+}
+
