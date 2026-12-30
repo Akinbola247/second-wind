@@ -64,3 +64,13 @@ function sendPull(j) {
   if ([...jobs.values()].filter((x) => x.pr?.at > Date.now() - 86_400_000).length >= config.maxPrs) { const error = `That is ${config.maxPrs} pull requests in a day, which is the limit. Try again tomorrow.`; j.pr = { state: 'failed', error }; save(j); return error; }
   offer(j); return '';
 }
+// Asked for when the project was submitted. A page that only opens is too little to bother an owner with, so that waits for a person.
+export const agreed = (j) => !!j.sendPr && j.status === 'revived' && j.proof.grade !== 'opens' && !sendPull(j);
+// Forking can take GitHub minutes, so this runs on its own and the page asks how it is going.
+async function offer(j) {
+  j.pr = { state: 'working', step: 'Starting', at: Date.now() }; save(j);
+  try { const r = await openPr(j, j.script, { say: (step) => { j.pr.step = step; save(j); } }); j.pr = { state: 'done', at: j.pr.at, ...r }; } catch (e) { console.error('pr', j.id, e.message); j.pr = { state: 'failed', error: e.message }; }
+  save(j);
+}
+for (const j of jobs.values()) if (j.pr?.state === 'working') offer(j); // cut short by a restart; every step checks what is already there
+
