@@ -1,0 +1,35 @@
+// The whole job against a fake lab: who decides, what gets wiped, and what may count as revived.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import os from 'node:os';
+import path from 'node:path';
+import fs from 'node:fs';
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-test-'));
+const { rescue, aroundError, npmFailure, byAgent } = await import('../src/pipeline.js');
+
+const survey = { pkg: { dependencies: { express: '3.x' } }, tree: ['server.js'], entry: 'server.js', entryText: '', env: [], required: ['express'], ports: [3000], external: [], caseClash: [], lock: [], vendored: false, bower: false, root: '.', codeDate: '2014-03-09', pages: {}, readme: '' };
+const signIn = { name: 'Sign in', steps: [{ open: '/' }, { fill: '#n', text: 'x' }, { click: 'b' }, { see: 'Hello' }] };
+const hard = { name: 'Message survives', steps: [{ open: '/' }, { fill: '#n', text: '{{token}}' }, { press: 'Enter' }, { reload: true }, { see: '{{token}}' }] };
+const looks = { name: 'Opens', steps: [{ open: '/' }, { see: 'Welcome' }] };
+
+/** `outcome(check, untouched)` says how the browser check goes; `crashes` is how often the app died meanwhile. */
+function world({ outcome, checks, crashes = 0, fixes = [], added = 0, bare = false, facts = {}, up = false }) {
+  const seen = { wipes: 0, ran: [], events: [], told: [] }; let untouched = false, i = 0;
+  const lab = {
+    wipe: async () => { seen.wipes++; }, putFile: async (f) => { if (/found\.sh|recover\.sh/.test(f)) untouched = f.includes('found'); },
+    exec: async (c) => ({ status: 0, stdout: c.includes('--numstat') ? `${added}\t0\tapp.js` : c.includes('survey.mjs') ? JSON.stringify({ ...survey, ...facts }) : '', stderr: '' }),
+    serve: async () => ({ up: true, code: 200, log: '' }), starts: async () => 1 + (untouched ? 0 : crashes), appLog: async () => '', secureScripts: async () => [],
+    runCheck: async (check) => { seen.ran.push([check.name, untouched]); const pass = outcome(check, untouched); return { pass, grade: check === undefined ? 'opens' : check.name === 'Message survives' ? 'strong' : check.name === 'Opens' ? 'opens' : 'works', steps: [], broken: [], page: up && { at: '/', usable: ['a'], text: 'hi' }, bare: bare && seen.ran.length < 2 ? ['/main.css'] : [], error: pass ? undefined : 'step failed' }; },
+  };
+  const chatImpl = async (messages) => { seen.told.push(messages.at(-1).content); const check = checks[Math.min(i++, checks.length - 1)]; if (check === 'gone') throw new Error('allowance used up'); return { model: 'fake', message: { content: '', tool_calls: [check ? { id: String(i), function: { name: 'attempt', arguments: JSON.stringify({ recipe: { node: '0.10.48', start: 'node server.js', port: 3000, ...(fixes && { fixes }) }, check }) } } : { id: String(i), function: { name: 'give_up', arguments: '{"reason":"nothing left to try"}' } }] } }; };
+  const job = { id: 'abcdef0123', repo: { full: 'a/b', sha: 'a'.repeat(40), date: '2014-03-09', about: '' } };
+  return { seen, job, run: () => rescue(job, (k, text) => seen.events.push([k, text]), { lab, chatImpl, visitImpl: async () => ({ ok: true, status: 200 }) }) };
+}
+
+test('revived means: agent passed, control failed, replay passed, each from blank', async () => {
+  const w = world({ checks: [hard], outcome: (c, untouched) => !untouched });
+  await w.run();
+  assert.equal(w.job.status, 'revived'); assert.equal(w.job.proof.grade, 'strong');
+  assert.deepEqual(w.seen.ran.map((r) => r[1]), [false, true, false]);
+  assert.equal(w.seen.wipes, 5); // survey, as found, attempt, control, proof
+});
