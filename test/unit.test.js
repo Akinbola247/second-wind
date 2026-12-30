@@ -289,3 +289,7 @@ test('an app that hangs up halfway does not take the front door down', async () 
   const get = (p) => new Promise((ok) => { const r = http.request({ host: '127.0.0.1', port: 45142, path: p, method: 'POST' }, (a) => { let b = ''; a.on('data', (d) => (b += d)); a.on('error', () => ok('cut')); a.on('end', () => ok(b)); }); r.on('error', () => ok('refused')); r.end('body'); });
   try { for (let i = 0; i < 40 && await get('/') !== 'ok'; i++) await new Promise((ok) => setTimeout(ok, 100)); assert.equal(await get('/half'), 'cut'); assert.match(await get('/none'), /not answering/); assert.equal(await get('/'), 'ok'); } finally { c.kill(); app.close(); }
 });
+test('when the daily allowance is gone, nobody is asked twice', async () => {
+  let n = 0; const e = await chat([], [], { pauseMs: 1, fetchImpl: async () => { n++; return { status: 429, json: async () => ({ error: { message: 'Rate limit exceeded: free-models-per-day-high-balance. ' } }) }; } }).catch((x) => x);
+  assert.ok(e instanceof NoAllowance); assert.equal(n, 1); assert.ok(e.until > Date.now() && e.until - Date.now() < 25 * 3600_000);
+});
