@@ -27,3 +27,11 @@ for (const f of pages) {
     for (const [lo, real] of lower) if (lo.endsWith('/' + want) || lo === want) { if (!real.endsWith(m[1].replace(/^\.?\//, ''))) caseClash.push({ page: f, asks: m[1], actual: real }); break; }
   }
 }
+// The same slip in code: import Nav from '../components/Nav', when the file is nav.js.
+const known = new Set(own.flatMap((f) => { const p = f.split('/'); return p.map((_, i) => p.slice(0, i + 1).join('/')); })), folded = new Map([...known].map((f) => [f.toLowerCase(), f]));
+for (const f of own.filter((x) => /\.(jsx?|tsx?|mjs|vue|coffee)$/i.test(x)).slice(0, 1500)) for (const m of read(f, 60000).matchAll(/(?:require\(\s*|from\s+|import\s+|import\(\s*)['"](\.\.?\/[^'"?!]+)['"]/g)) {
+  const want = path.posix.normalize(path.posix.join(path.posix.dirname(f), m[1])).replace(/\/$/, ''), ends = ['', '.js', '.jsx', '.ts', '.tsx', '.json', '.vue', '.css', '.coffee'], end = ends.some((e) => known.has(want + e)) ? null : ends.find((e) => folded.has((want + e).toLowerCase()));
+  if (end == null || want.startsWith('..')) continue;
+  const real = folded.get((want + end).toLowerCase()).split('/');
+  (want + end).split('/').forEach((part, i) => { const at = real.slice(0, i), actual = [...at, real[i]].join('/'); if (part !== real[i] && !caseClash.some((c) => c.actual === actual && c.asks === [...at, part].join('/'))) caseClash.push({ page: f, asks: [...at, part].join('/'), actual, code: true }); });
+}
