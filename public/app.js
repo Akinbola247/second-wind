@@ -11,3 +11,10 @@ const art = (box, inner) => { const t = document.createElement('template'); t.in
 const api = async (path, body) => { const r = await fetch(path, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), j = await r.json(); if (!r.ok) throw new Error(j.error || 'Something went wrong. Try again.'); return j; };
 const say = (t) => { $('#say').textContent = t; };
 
+let state = null, view = '', skew = 0, ask = { repo: '', code: '', step: 'repo' };
+const jobs = new Map(), watching = new Set(); // full jobs by id; ids whose run was seen going, so its end is shown before the result
+const here = () => /^#([a-f0-9]{10})$/.exec(location.hash)?.[1] || '';
+const go = (id) => { location.hash = id; };
+const seconds = (n) => `${n} second${n === 1 ? '' : 's'}`;
+const shot = (j) => `/shots/${j.id}-alive.jpg?${encodeURIComponent(j.proof?.at || '')}`; // a new proof takes a new picture
+
