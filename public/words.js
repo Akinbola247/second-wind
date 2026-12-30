@@ -76,3 +76,35 @@ const clue = (t) => {
   if ((m = /^(\S+) is listed as a development tool/.exec(t))) return [m[1], cap(t.slice(m[1].length + 1).replace(/^is /, 'It is ').replace(/\.?$/, '.'))];
   return [cut(dates(t), 90), t.length > 90 ? dates(t) : ''];
 };
+/** What the project needs, as [name, reason or list of reasons]. While the agent works these are its first guesses; afterwards they follow the final recipe. */
+export function facts(j, events = j.story || []) {
+  const clues = events.filter((e) => e.k === 'clue').map((e) => e.text), r = j.status === 'revived' && j.recipe;
+  if (!r) return clues.map(clue);
+  const out = [], seen = new Set(), add = (k, v) => { if (!seen.has(k)) { seen.add(k); out.push(v); } };
+  for (const t of clues) {
+    const [name, why] = clue(t);
+    const now = r.python ? `Python ${r.python}` : r.ruby ? `Ruby ${r.ruby.replace(/-p\d+$/, '')}` : r.php ? `PHP ${r.php}` : `Node ${r.node}`;
+    if (/^Code last changed .*pages only/.test(t)) add('node', [name, why]);
+    else if (/^Code last changed/.test(t)) add('node', name === now ? [name, why] : [now, `The first guess was ${name}. The agent changed it.`]);
+    else if (/^Packages as |^Package versions/.test(t)) {
+      const first = /\d{4}-\d\d-\d\d/.exec(t)?.[0];
+      add('date', !r.before ? ['Package versions as the project lists them', first ? 'The agent dropped the date limit it started with.' : 'They are exact enough to install as they are.'] : first === r.before ? [name, why] : [`Packages from ${day(r.before)}`, first ? `The first guess, ${day(first)}, did not work.` : 'The agent chose this date.']);
+    } else if (/^Development tools left out/.test(t)) add('dev', r.dropDev ? [name, why] : ['Development tools too', 'The agent found that the project needs them to run.']);
+    else if (/^It talks to/.test(t)) add('db' + name.split(' ')[0].toLowerCase(), [name, why]);
+    else add(t, [name, why]);
+  }
+  for (const s of r.services || []) { const [n, v] = s.split('@'), name = { mongodb: 'MongoDB', redis: 'Redis', postgres: 'PostgreSQL', mysql: 'MySQL' }[n] || n; add('db' + name.toLowerCase(), [`${name} ${v || ''}`.trim(), 'The agent found that it needs this to run.']); }
+  const all = clues.join(' '), extra = (r.add || []).filter((a) => !all.includes(a.replace(/(.)@.*/, '$1')));
+  if (extra.length) out.push([extra.join(', '), 'The code loads it, but the project never listed it.']);
+  const steps = (r.fixes || []).filter((f) => f.setup), asText = (l) => l.map((f) => dates(f.why).replace(/\.?$/, '.')), many = (l) => (l.length === 1 ? l[0] : l);
+  if (r.native?.length && !r.ruby && !clues.some((t) => / C(\+\+)? parts, so/.test(t))) out.push(r.python ? [r.native.join(', '), 'Has C parts. Taken ready built for that version of Python.'] : [`Compiled ${r.native.join(', ')}`, 'It has C++ parts, built again for that version of Node.']);
+  if (r.home) out.push(['A front door', 'The app only trusts the address localhost. This makes it work from anywhere, without touching its code.']);
+  if (r.also?.length && !clues.some((t) => /^npm start runs/.test(t))) out.push([`${cap(count(r.also.length + 1))} processes`, `Next to the main one it runs: ${r.also.map((a) => a.start).join('; ')}.`]);
+  if (r.front?.some((f) => f.dir)) out.push(['A web server for its pages', 'The author left that to a separate web server. A small front door does it now.']);
+  else if (r.front?.length) out.push(['One address for several ports', 'The page and its live connection used different ports. A small front door joins them.']);
+  if (steps.length) out.push(['The setup any new user would do', many(asText(steps))]);
+  const fixes = (r.fixes || []).filter((f) => !f.setup).map((f) => dates(f.why).replace(/\.?$/, '.'));
+  if (fixes.length) out.push(fixes.length === 1 ? ['One repair', fixes[0]] : [`${cap(count(fixes.length))} repairs`, fixes]);
+  return out;
+}
+
