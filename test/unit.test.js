@@ -199,3 +199,7 @@ test('recipe fields a model put beside the recipe are moved into it', () => {
   assert.deepEqual(a.recipe.fixes, [{ why: 'w', sh: 'true' }]); assert.equal('fixes' in a, false); assert.equal(a.check.name, 'n');
   assert.deepEqual(parseArgs({ recipe: { fixes: [] }, fixes: [1] }).recipe.fixes, []);
 });
+test('the Python version: what is written down, then Python 2 syntax, then the date', () => {
+  assert.equal(pythonFor('2019-01-01', { hint: '2.7.6' }), '2.7'); assert.equal(pythonFor('2019-01-01', { py2: true }), '2.7'); assert.equal(pythonFor('2013-01-01'), '2.7');
+  assert.equal(pythonFor('2013-01-01', { hint: '3.3' }), '3.5'); assert.equal(pythonFor('2020-06-01'), '3.8'); assert.equal(pythonFor('2016-10-01', { floor: '3.6' }), '3.6'); assert.equal(pythonFor('2021-06-01', { hint: '3.6' }), '3.6');
+});
