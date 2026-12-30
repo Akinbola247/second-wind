@@ -66,3 +66,8 @@ if (/postgres|mysql|mariadb|sequelize|knex|typeorm/i.test(dbText)) {
   for (const m of dbText.matchAll(/\b(?:user(?:name)?|db_?user(?:name)?|(?:postgres|mysql|pg)_?user)['"]?\s*[:=]\s*(?:process\.env\.\w+\s*(?:\|\||\?\?)\s*)?['"]([a-z][\w-]{1,40})['"]/gi)) if (!/^(process|config|user|username|string|name)$/i.test(m[1])) users.add(m[1]);
 }
 for (const f of own.filter((x) => /(^|\/)docker-compose[\w.-]*\.ya?ml$/i.test(x)).slice(0, 3)) { let on = false; for (const l of read(f, 20000).split('\n')) { if (/^services:/.test(l)) on = true; else if (/^\S/.test(l)) on = false; const m = on && /^ {2}([a-z][\w-]*):\s*$/i.exec(l); if (m) hosts.add(m[1]); } }
+const sql = own.filter((f) => /\.sql$/i.test(f)).slice(0, 25), migrations = own.filter((f) => /(^|\/)(migrations?|seed(er)?s?)\/.*\.(js|ts|sql)$/i.test(f)).slice(0, 12);
+// The file that creates the tables, when there is exactly one it could be.
+const makes = own.filter((f) => /\.(sql|ddl)$/i.test(f) && !/(^|\/)(tests?|migrations?|node_modules)\//i.test(f) && /create\s+table/i.test(read(f, 200000)));
+const schemaFile = makes.length === 1 ? makes[0] : makes.filter((f) => /(^|[-_/])(schema|init|database|structure|tables|install|setup|create)[\w-]*\.\w+$/i.test(f)).length === 1 ? makes.find((f) => /(^|[-_/])(schema|init|database|structure|tables|install|setup|create)[\w-]*\.\w+$/i.test(f)) : null;
+const schema = schemaFile && { file: schemaFile, own: /^\s*(create\s+database|use\s+)/im.test(read(schemaFile, 200000)), mysql: /engine\s*=|auto_increment|`/i.test(read(schemaFile, 200000)) };
