@@ -1,4 +1,4 @@
-# Second Wind
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.png"><img src="docs/logo-light.png" alt="Second Wind" height="64"></picture></h1>
 
 Give it an old web project that no longer runs: Node, Python, Ruby or PHP. An agent works out what the project needs, gets it going again, and hands you a live link and a script that rebuilds it from nothing.
 
