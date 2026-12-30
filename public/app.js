@@ -138,3 +138,25 @@ const marks = (list) => el('ol', {}, list.map((x) => el('li', {}, art('0 0 24 24
 const story = (j) => { const t = tries(j.story || []).reverse(); return t.length > 0 && el('details', {}, el('summary', {}, `${j.status === 'revived' ? 'How the agent got there' : 'What the agent tried'}, in ${count(t.length)} ${t.length === 1 ? 'try' : 'tries'}`), el('ol', { class: 'steps' }, t.map((x) => el('li', {}, el('strong', {}, x.idea), el('br'), x.learned)))); };
 const fullLog = (j) => j.story?.length > 0 && el('details', {}, el('summary', {}, 'Read the full log'), el('pre', { class: 'log', tabindex: 0 }, logText(j.story)));
 
+const KEPT = { archived: 'This project is archived, so it can\'t take pull requests. The script is in a fork instead.', closed: 'This project doesn\'t take pull requests from outside. The script is in a fork instead.', refused: 'GitHub didn\'t accept the pull request. The script is in a fork instead.' };
+function pullRequest(j) {
+  if (!j.canPr && j.pr?.state !== 'done') return null;
+  const slot = el('div', { class: 'col', style: 'gap:10px' });
+  const done = (pr) => slot.replaceChildren(el('div', {}, el('a', { class: 'btn', href: pr.url, target: '_blank', rel: 'noopener' }, pr.kind === 'pull' ? 'See the pull request' : 'See the fork')), pr.kind === 'pull' ? '' : el('p', { class: 'small' }, KEPT[pr.why] || KEPT.refused));
+  const wait = async () => {
+    const note = el('p', { role: 'status' }, 'Starting'); slot.replaceChildren(note);
+    for (let lost = 0; lost < 5;) {
+      try { const { pr } = await api(`/api/jobs/${j.id}`); lost = 0; if (pr.state === 'done') { say(pr.kind === 'pull' ? 'Pull request opened' : 'Script saved in a fork'); return done(pr); } if (pr.state === 'failed') return start(pr.error); if (note.textContent !== pr.step) note.textContent = pr.step; } catch { lost++; }
+      await new Promise((ok) => setTimeout(ok, 1500));
+    }
+    start('The connection was lost. Reload the page to see how it went.');
+  };
+  const form = () => {
+    const err = el('p', { class: 'err', role: 'alert' }), input = el('input', { id: 'pr-code', type: 'password', autocomplete: 'off', required: true, value: ask.code, 'aria-describedby': 'pr-what' }), b = el('button', { class: 'btn main' }, 'Send it');
+    slot.replaceChildren(el('form', { class: 'ask', onsubmit: async (ev) => { ev.preventDefault(); b.disabled = true; err.textContent = ''; try { await api(`/api/jobs/${j.id}/pr`, { code: input.value }); await wait(); } catch (e) { err.textContent = e.message; b.disabled = false; } } },
+      el('p', { id: 'pr-what' }, `This offers recover.sh to ${j.repo.full} on GitHub, where everyone can see it, and its owner is notified. If the repo isn't yours, it goes through a fork.`), el('label', { for: 'pr-code' }, 'Access code'), el('div', { class: 'field' }, input, b), err)); input.focus();
+  };
+  const start = (error) => slot.replaceChildren(el('div', {}, el('button', { class: 'btn', onclick: form }, error ? 'Try the pull request again' : 'Open a pull request')), error ? el('p', { class: 'err', role: 'alert' }, error) : '');
+  if (j.pr?.state === 'done') done(j.pr); else if (j.pr?.state === 'working') wait(); else start(j.pr?.error);
+  return slot;
+}
