@@ -18,3 +18,36 @@ async function ask(model, body, signal, fetchImpl) {
   return { message, model, cost: j.usage?.cost || 0 };
 }
 
+/** One pass over the models. Moves on at once after an error, or after `hedgeMs` of silence; first usable answer wins. */
+function race(body, { fetchImpl, onNote, hedgeMs }) {
+  return new Promise((resolve, reject) => {
+    const all = new AbortController(), models = order(), n = models.length;
+    let next = 0, open = 0, timer, over = false, last = '';
+    const finish = (fn, v) => { if (over) return; over = true; clearTimeout(timer); all.abort(); fn(v); };
+    const launch = () => {
+      clearTimeout(timer);
+      if (over) return;
+      if (next >= n) { if (!open) finish(reject, new Error(last)); return; }
+      const model = models[next++];
+      open++;
+      timer = setTimeout(launch, hedgeMs);
+      ask(model, body, AbortSignal.any([all.signal, AbortSignal.timeout(150_000)]), fetchImpl)
+        .then((r) => { rested.delete(model); misses.delete(model); finish(resolve, r); })
+        .catch((e) => { open--; if (over) return; if (e instanceof NoAllowance) return finish(reject, e); last = e.message; const m = (misses.get(model) || 0) + 1; misses.set(model, m); rested.set(model, Date.now() + Math.min(90_000 * 2 ** (m - 1), 3_600_000)); // asking costs a call, even when the answer is no
+        onNote(last); launch(); });
+    };
+    launch();
+  });
+}
+
+export async function chat(messages, tools, { onNote = () => {}, deadline = Infinity, fetchImpl = fetch, hedgeMs = 40_000, force, pauseMs = 4000 } = {}) {
+  const body = { messages, tools, tool_choice: force ? { type: 'function', function: { name: force } } : 'auto', temperature: 0.2, max_tokens: 8000 };
+  let last;
+  for (let round = 0; round < 5; round++) {
+    if (Date.now() > deadline) throw new Error('out of time');
+    try { return await race(body, { fetchImpl, onNote, hedgeMs }); } catch (e) { if (e instanceof NoAllowance) throw e; last = e; }
+    if (round === 1) body.tool_choice = 'auto'; // some models refuse a forced tool
+    await sleep(pauseMs * (round + 1));
+  }
+  throw new Error(`no model answered (${last?.message})`);
+}
