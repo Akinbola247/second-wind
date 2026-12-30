@@ -27,3 +27,9 @@ export function nodeFor(date, engines) {
   return pick;
 }
 
+const str = (v) => typeof v === 'string' && v.trim().length > 0;
+const list = (v, what, re, hint) => { const l = (Array.isArray(v) ? v : v ? [v] : []).filter(str).map((x) => x.trim()); const bad = l.find((x) => !re.test(x)); if (bad) throw new Error(`${what}: "${bad.slice(0, 60)}" is not ${hint}`); return [...new Set(l)]; };
+const DIR = /^(?!\/)(?!.*\.\.)[\w./@-]+$/, NPM = /^[@\w./~^:<>=*#-]+$/;
+/** Work anyone would do to set the project up: load its schema, seed it, build it, copy its sample config. The untouched copy gets it too, or the comparison would be unfair. */
+const SETUP = /\b(psql|mariadb|mysql|mysqldump|mongoimport|mongorestore|migrate|migrations?|seeds?|db:\w+|sync(db)?)\b|\bcp\s+(-\w+\s+)*\S*(example|sample|dist|default|template)|\bnpm run [\w:.-]*(build|compile|bundle|migrate|seed)|\bnode\s+\S*(database|schema|setup|init|install|migrat|seed|fixture|create|populate)\S*/i;
+
