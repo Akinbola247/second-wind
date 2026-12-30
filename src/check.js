@@ -38,3 +38,7 @@ export function validate(check) {
   return { name: String(check.name || 'It works').replaceAll('{{token}}', 'a one-off word').slice(0, 160), steps };
 }
 
+/** A small file to upload, named after the one-off word so that a list of files can show it. */
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR42mP4f4QBK2IYWhIAThxwwausH18AAAAASUVORK5CYII=';
+const fileOf = (s) => { const name = /^[\w{}. -]{1,60}$/.test(s.name || '') ? s.name : '{{token}}.png', ext = name.split('.').pop().toLowerCase(), png = ext === 'png'; return { name, mimeType: { png: 'image/png', csv: 'text/csv', json: 'application/json', md: 'text/markdown' }[ext] || 'text/plain', body: png ? null : String(s.text ?? 'Hello {{token}}') }; };
+
