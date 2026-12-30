@@ -363,3 +363,4 @@ test('Packagist answers as it was on a day', async () => {
   try { for (let i = 0; i < 40 && !got; i++) { try { got = await new Promise((ok, no) => http.get('http://127.0.0.1:45141/p2/a/b.json', (r) => { let b = ''; r.on('data', (x) => (b += x)); r.on('end', () => ok(b)); }).on('error', no)); } catch { await new Promise((ok) => setTimeout(ok, 100)); } } } finally { c.kill(); }
   const l = JSON.parse(got).packages['a/b']; assert.equal(l.length, 1); assert.deepEqual([l[0].version, l[0].require.php, l[0].dist.url], ['1.0', '8', 'https://codeload.github.com/a/b/legacy.zip/abc']);
 });
+test('the router is PHP that keeps its backslashes', () => { assert.match(ROUTER, /\\s\+/); assert.match(ROUTER, /\\\.\(ht\|git\|env\)/); });
