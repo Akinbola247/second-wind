@@ -174,3 +174,12 @@ export function homeFix(s, port) {
   return [{ why: `The page calls http://localhost:${which[0]}, which was the author's own computer. It now calls the address it was opened on`, sh: `sed -i -E 's#https?://(localhost|127\\.0\\.0\\.1):(${which.join('|')})##g' ${files.map((f) => `'${f}'`).join(' ')}` }];
 }
 
+/** ws://HOST:PORT put together in the page: use the address the page itself came from. */
+export function socketFix(s) {
+  const seen = new Set();
+  return (s.socketCalls || []).filter((c) => /^[\w./ -]+$/.test(c.file) && !c.file.startsWith('..') && !seen.has(c.file + c.text) && seen.add(c.file + c.text)).map((c) => ({
+    why: 'The page builds its live connection from a fixed host and port. It now uses the address it was opened on',
+    sh: `sed -i 's#${c.text.replace(/[.*[\]^$\\#]/g, '\\$&').replace(/'/g, `'\\''`)}#(location.protocol === "https:" ? "wss://" : "ws://") + location.host#' '${path.posix.relative(s.root || '.', c.file)}'`,
+  }));
+}
+
