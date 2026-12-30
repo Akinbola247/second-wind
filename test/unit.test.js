@@ -234,3 +234,8 @@ test('a schema is loaded only when it is clear which file and which database', (
   const s = { schema: { file: 'db/schema.sql' } };
   assert.equal(schemaFix(s, ['postgres@9.6.24'], ['todo'])[0].sh, "psql -q -v ON_ERROR_STOP=1 todo -f 'db/schema.sql'"); assert.equal(schemaFix(s, ['mysql'], ['a', 'b']).length, 0); assert.equal(schemaFix(s, [], ['a']).length, 0);
 });
+test('a call the platform turned away is asked again, a real failure is not', async () => {
+  let n = 0; const busy = { code: 1, out: '', err: 'status=409 body={"error":{"code":"sprite_operation_in_progress"}}' };
+  assert.equal((await patient(async () => (++n < 3 ? busy : { code: 0, out: 'x', err: '' }), { pause: 1 })).out, 'x'); assert.equal(n, 3);
+  n = 0; await patient(async () => { n++; return { code: 1, out: '', err: 'bad request' }; }, { pause: 1 }); assert.equal(n, 1);
+});
