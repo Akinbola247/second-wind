@@ -17,3 +17,11 @@ export const short = (full) => {
   return kept || name;
 };
 
+export const headline = (tried, back) => !tried ? 'No projects yet' : back === 0 ? `None of the ${count(tried)} projects we tried came back` : back === tried ? `All ${count(tried)} projects we tried came back` : `${cap(count(back))} of the ${count(tried)} projects we tried came back`;
+
+export const step = (s) => {
+  const who = s.as && s.as !== 'a' ? 'As a second person, ' : '';
+  const line = 'open' in s ? (s.open === '/' ? 'open the page' : `open ${s.open}`) : 'fill' in s || 'type' in s ? `type ${/\{\{token\}\}/.test(s.text) ? 'a one-off word' : `“${s.text}”`} into ${s.fill ?? s.type}` : 'click' in s ? `click ${s.click}` : 'upload' in s ? `send a ${/\.(txt|csv|json|md)$/i.test(s.name || '') ? 'file' : 'picture'}${/\{\{token\}\}/.test(s.name ?? '{{token}}') ? ' named with a one-off word' : ''}` : 'dblclick' in s ? `double-click ${s.dblclick}` : 'press' in s ? `press ${s.press}` : 'hold' in s ? `hold ${s.hold}` : 'drag' in s ? `draw across the ${s.drag}` : 'reload' in s ? 'reload the page' : 'see' in s ? `see ${/^\{\{token\}\}$/.test(s.see) ? 'that word' : /^\{\{token\}\}@/.test(s.see) ? 'that email address' : `“${token(s.see)}”`}` : 'changed' in s ? `see the ${s.changed} change` : 'js' in s ? `confirm in the page: ${cut(token(s.js), 110)}` : null;
+  return line && (who ? who + line : cap(line));
+};
+
