@@ -299,3 +299,11 @@ test('the Ruby version: what is written down, then the date, never newer than it
   assert.equal(rubyFor('2016-02-29', { hint: '2.2.4' }), '2.2.10'); assert.equal(rubyFor('2011-01-01', { hint: '1.8.7' }), '1.9.3-p551'); assert.equal(rubyFor('2020-06-01'), '2.7.8');
   assert.equal(rubyFor('2016-06-01', { rails: '3.0.10' }), '1.9.3-p551'); assert.equal(rubyFor('2018-06-01', { rails: '4.1.8' }), '2.3.8'); assert.equal(rubyFor('2012-01-01', { rails: '3.2.3' }), '1.9.3-p551');
 });
+test('a Rails project gets its Ruby, its database and its tables without being asked', () => {
+  const { recipe: r } = firstRuby({ rb: RB }, '2016-04-29');
+  assert.deepEqual([r.services, r.before, r.home, r.port], [['postgres@9.6.24'], null, true, 3000]); assert.deepEqual(r.native, ['libpq-dev']);
+  assert.deepEqual(r.fixes.map((f) => f.sh.slice(0, 44)), ['old bundle exec rake db:create db:schema:load', 'old bundle exec rake db:seed || echo "the st'].map((x) => x.slice(0, 44)));
+  const own = render(repo, { ...r, swaps: [['mimemagic', '0.3.5', '0.3.10']] }), theirs = renderUntouched(repo, r); for (const s of [own, theirs]) execFileSync('bash', ['-n'], { input: s });
+  assert.ok(own.includes(`ruby-${r.ruby}-ubuntu-24.04`)); assert.match(own, /mimemagic.*0\\\.3\\\.5.*\(0\.3\.10\)/); assert.doesNotMatch(own, /npm install/); assert.match(theirs, /bundle install/); assert.doesNotMatch(theirs, /ruby-builder|npm install/);
+  assert.throws(() => normalise({ ...r, ruby: '9.9' }), /ruby must be/); assert.equal(kindOf({ rb: RB, pkg: { devDependencies: { gulp: '3' } } }), 'ruby');
+});
