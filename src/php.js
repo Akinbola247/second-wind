@@ -139,3 +139,8 @@ http.createServer(async (q, s) => { try { s.setHeader('content-type', 'applicati
   delete d.minified; s.end(JSON.stringify(d));
 } catch (e) { s.writeHead(502); s.end(JSON.stringify({ error: e.message })); } }).listen(Number(port), '127.0.0.1');`;
 
+export const routerLines = ['cat > "$ROOT/router.php" <<\'ROUTER\'', ROUTER, 'ROUTER'];
+/** The control: what anyone would do today. */
+export const phpUntouched = (r) => ['command -v php >/dev/null || { sudo apt-get update -qq; sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends php-cli php-mysql php-pgsql php-sqlite3 php-xml php-mbstring php-curl php-gd php-zip php-intl unzip >/dev/null 2>&1; }',
+  `mkdir -p "$ROOT/ini"; printf '%s\\n' ${SOCK.filter((x) => !x.startsWith('mysql.')).map(q).join(' ')} > "$ROOT/ini/sockets.ini"; export PHP_INI_SCAN_DIR=":$ROOT/ini"`,
+  ...(r.composer ? [`curl -fsSL ${COMPOSER}2.8.12/composer.phar -o "$ROOT/composer.phar"; COMPOSER_ALLOW_SUPERUSER=1 php "$ROOT/composer.phar" install --no-interaction > "$ROOT/install.log" 2>&1; echo "install exit $?"; grep -m6 -iE "problem|error|requires|your lock file" "$ROOT/install.log"`] : [])];
