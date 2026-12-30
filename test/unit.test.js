@@ -222,3 +222,11 @@ test('the kind of project follows the code that serves the pages', () => {
   assert.equal(kindOf({ still: 'index.html', pkg: null }), 'static'); assert.equal(kindOf({ still: 'index.html', entry: 'app.js', serverRequired: ['http'] }), 'node');
   assert.match(firstRecipe({ still: 'www/index.html', env: [], ports: [], lock: [] }, '2012-01-01').recipe.start, /^http-server 'www' /);
 });
+test('PyPI is served as it was on a day', async () => {
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sw-pypi-')), 'a.mjs');
+  const file = (n, d) => ({ filename: n, url: `https://x/${n}`, hashes: { sha256: 'ab' }, 'upload-time': `${d}T00:00:00Z`, yanked: false, 'requires-python': '>=3' });
+  fs.writeFileSync(f, `globalThis.fetch = async (u) => ({ ok: true, json: async () => ({ files: ${JSON.stringify([file('a-1.tar.gz', '2012-01-01'), file('a-2.tar.gz', '2015-01-01')])} }) });\n${ASOF.replace("import http from 'node:http';", "const http = (await import('node:http')).default;")}`);
+  const get = async (day, port) => { const c = spawn('node', [f, day, String(port)], { stdio: 'ignore' }); try { for (let i = 0; i < 40; i++) { try { return await new Promise((ok, no) => http.get(`http://127.0.0.1:${port}/simple/a/`, (r) => { let b = ''; r.on('data', (d) => (b += d)); r.on('end', () => ok(b)); }).on('error', no)); } catch { await new Promise((ok) => setTimeout(ok, 100)); } } } finally { c.kill(); } };
+  const [then, later, before] = await Promise.all([get('2013-01-01', 45121), get('2016-01-01', 45122), get('2010-01-01', 45123)]);
+  assert.match(then, /a-1/); assert.doesNotMatch(then, /a-2/); assert.match(later, /a-2/); assert.match(before, /a-1/); assert.match(then, /data-requires-python="&gt;=3"/);
+});
