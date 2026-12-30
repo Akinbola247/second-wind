@@ -56,3 +56,8 @@ async function replay({ lab, say }, repo, recipe, check, { shot, untouched = fal
   return { stage: 'check', ok: res.pass, check: res, crashes, seconds, log: await lab.appLog(), script };
 }
 
+const seenOn = (r) => (r.check.page ? `\n\nWhat the browser had on screen at the end (${r.check.page.at}):\n${r.check.page.usable.join('\n') || '(nothing to click or type in)'}\nText: ${r.check.page.text || '(none)'}${r.check.page.canvas ? '\nThe page draws on a canvas, so its content is not text. Use drag, press or hold, then {"changed":"canvas"}.' : ''}` : '');
+const report = (r) => (r.stage === 'build' ? `The build failed with exit ${r.status}. Output:\n${r.log}`
+  : r.stage === 'start' ? `It built, but nothing answered on the port. App log:\n${r.log || '(empty)'}\n\nEnd of build output:\n${r.buildLog}`
+    : `It built and started, but the check failed: ${r.check.error}\n\nSteps: ${JSON.stringify(r.check.steps)}\n\nBroken in the browser: ${r.check.broken.join(' | ') || 'nothing'}${seenOn(r)}\n\nApp log:\n${r.log}`);
+
