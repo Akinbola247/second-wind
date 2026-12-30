@@ -239,3 +239,12 @@ test('a call the platform turned away is asked again, a real failure is not', as
   assert.equal((await patient(async () => (++n < 3 ? busy : { code: 0, out: 'x', err: '' }), { pause: 1 })).out, 'x'); assert.equal(n, 3);
   n = 0; await patient(async () => { n++; return { code: 1, out: '', err: 'bad request' }; }, { pause: 1 }); assert.equal(n, 1);
 });
+test('the install date moves to the first day every package existed', async () => {
+  const reg = { memcache: { time: { '0.1.0': '2012-09-01T0' }, versions: { '0.1.0': {} } }, log: { time: { '1.0.0': '2011-01-01T0', '1.2.0': '2013-02-01T0' }, versions: { '1.0.0': {}, '1.2.0': {} } } };
+  const get = async (u) => { const n = u.split('/').pop(); return { status: reg[n] ? 200 : 404, ok: !!reg[n], json: async () => reg[n] }; };
+  assert.deepEqual(await dateCheck({ before: '2012-04-13', dropDev: true }, { dependencies: { log: '>0' } }, get), { before: '2012-04-13', notes: [], add: [] });
+  const a = await dateCheck({ before: '2012-04-13', dropDev: true }, { dependencies: { memcache: '>0', log: '>0', gone: '*' } }, get); assert.equal(a.before, '2012-09-01'); assert.equal(a.notes.length, 3);
+  assert.equal((await dateCheck({ before: '2012-04-13' }, { dependencies: { log: '^1.1.0' } }, get)).before, '2013-02-01');
+  assert.match((await dateCheck({ before: '2012-04-13' }, { dependencies: { log: '1.1.9' } }, get)).notes[0], /log@1\.1\.9 is no longer/);
+  assert.match(render(repo, { node: '6.17.1', start: 'node a.js', port: 3000, drop: ['memcache'] }), /\["memcache"\]/);
+});
