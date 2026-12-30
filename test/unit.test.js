@@ -58,3 +58,7 @@ test('a fix may not plant the text the check looks for', () => {
   assert.equal(plantedText({ fixes: [{ sh: 'echo "It works" > index.html' }] }, { steps: [{ see: 'It works' }] }), 'It works');
   assert.equal(plantedText({ fixes: [{ sh: 'echo ok' }] }, { steps: [{ see: 'It works' }] }), null);
 });
+test('repo addresses', () => {
+  for (const x of ['https://github.com/a-b/c.d', 'github.com/a-b/c.d.git', 'a-b/c.d', 'https://github.com/a-b/c.d/?x=1']) assert.equal(parseRepo(x), 'a-b/c.d');
+  for (const x of ['', 'https://evil.test/a/b', 'a', 'a/..', 'a/b;ls', 'a/$(ls)']) assert.throws(() => parseRepo(x));
+});
