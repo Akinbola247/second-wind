@@ -113,3 +113,26 @@ export function rubyRuntime(r) {
   return [`echo "-- runtime: ruby ${v}"`, `mkdir -p "$ROOT/ruby" && curl -fsSL https://github.com/ruby/ruby-builder/releases/download/toolcache/ruby-${v}-ubuntu-${at[2] || '24.04'}.tar.gz | tar xz -C "$ROOT/ruby" --strip-components=1`,
     `sudo mkdir -p /opt/hostedtoolcache/Ruby/${v} && sudo ln -sfn "$ROOT/ruby" /opt/hostedtoolcache/Ruby/${v}/x64`];
 }
+const GIT = ['# the old git:// addresses were switched off in 2022', 'export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=url.https://github.com/.insteadOf GIT_CONFIG_VALUE_0=git://github.com/ GIT_CONFIG_KEY_1=url.https://github.com/.insteadOf GIT_CONFIG_VALUE_1=git@github.com:'];
+export function rubyPackages(r) {
+  const n = line(r.ruby), L = [], own = n < 301, sqlGem = r.native.some((x) => x.startsWith('libmariadb')), my = own && sqlGem ? r.services.find((x) => x.startsWith('mysql@'))?.slice(6) || '5.7.42' : null, libs = ['build-essential', 'zlib1g-dev', 'libyaml-dev', 'libgmp-dev', ...r.native.filter((x) => !my || !x.startsWith('libmariadb'))];
+  L.push(`dpkg -s ${libs.join(' ')} >/dev/null 2>&1 || { sudo apt-get update -qq && sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ${libs.join(' ')} >/dev/null 2>&1; }`);
+  // Compilers have grown stricter since. These ask for the older rules, unless a gem sets its own.
+  // Old Rubies carry their own OpenSSL. A gem linked to the system's newer one would crash them, so gems get the same copy.
+  L.push('mkdir -p "$ROOT/tools"', `for c in "gcc gnu11" "g++ gnu++${n < 207 ? '14' : '17'}"; do set -- $c; printf '#!/bin/sh\\nS=%s; X=; Y=; [ -d "$S/include" ] && X="-I$S/include -L$S/lib" && Y="-Wl,-rpath,$S/lib"\\nexec /usr/bin/%s -std=%s $X "$@" -w -fpermissive -U_GLIBCXX_ASSERTIONS -D_GLIBCXX_NO_ASSERTIONS -U_FORTIFY_SOURCE -Wl,-Bsymbolic-functions $Y\\n' "$ROOT/ruby/openssl" $1 $2 > "$ROOT/tools/$1"; chmod +x "$ROOT/tools/$1"; done; set --`);
+  // Old MySQL gems only know Oracle's own client library, not today's MariaDB one.
+  if (my) L.push('mkdir -p "$ROOT/mysql-client"', `for d in libmysqlclient-dev libmysqlclient${my < '5.7' ? 18 : 20}; do curl -fsSL "https://repo.mysql.com/apt/debian/pool/mysql-${my.slice(0, 3)}/m/mysql-community/\${d}_${MYSQL[my]}_amd64.deb" -o "$ROOT/client.deb"; dpkg-deb -x "$ROOT/client.deb" "$ROOT/mysql-client"; done`,
+    'C="$ROOT/mysql-client/usr"; sed -i "s# -w -fpermissive# -w -fpermissive -Wl,-rpath,$C/lib/x86_64-linux-gnu#" "$ROOT/tools/gcc"; M="--with-mysql-include=$C/include/mysql --with-mysql-lib=$C/lib/x86_64-linux-gnu"; export BUNDLE_BUILD__MYSQL2="$M" BUNDLE_BUILD__MYSQL="$M"');
+  L.push('export LANG=C.UTF-8 SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt BUNDLE_WITHOUT=' + WITHOUT, ...GIT);
+  if (r.bare) L.push(`[ -f Gemfile ] || printf ${q("source 'https://rubygems.org'\\n")} > Gemfile`);
+  L.push("# the exact patch release does not matter, and bundler would refuse this one", "sed -i -E '/^[[:space:]]*ruby[[:space:](]/d; s#http://rubygems.org#https://rubygems.org#; s#^([[:space:]]*source[[:space:](]+):(rubygems|rubyforge|gemcutter)#\\1\"https://rubygems.org\"#' Gemfile", "[ -f Gemfile.lock ] && sed -i -E '/^RUBY VERSION/,/^$/d; s#http://rubygems.org#https://rubygems.org#' Gemfile.lock");
+  for (const [g, from, to] of r.swaps) L.push(`sed -i -E 's/^(    ${g.replace(/\./g, '\\.')}) \\(${from.replace(/\./g, '\\.')}\\)/\\1 (${to})/' Gemfile.lock`);
+  if (r.drop.length) L.push(`sed -i -E ${q(`/^[[:space:]]*gem[[:space:](]+['"](${r.drop.join('|')})['"]/d`)} Gemfile`);
+  for (const a of r.add) { const [g, v] = a.split(/@|:(?=\d)/); L.push(`sed -i -E ${q(`/^[[:space:]]*gem[[:space:](]+['"]${g}['"]/d`)} Gemfile; echo ${q(`gem '${g}'${v ? `, '${v}'` : ''}`)} >> Gemfile`); }
+  const bundler = n < 206 ? '1.17.3' : n < 300 ? '2.1.4' : null;
+  if (bundler) L.push(`B=$(sed -n '/^BUNDLED WITH/{n;s/ //g;p;}' Gemfile.lock 2>/dev/null || true); case "$B" in 2*) B=${n < 203 ? '1.17.3' : n < 300 ? '2.1.4' : bundler};; *) B=1.17.3;; esac; sed -i '/^BUNDLED WITH/,$d' Gemfile.lock 2>/dev/null || true`,
+    `curl -fsSL "https://rubygems.org/downloads/bundler-$B.gem" -o "$ROOT/bundler.gem"; old gem install --local "$ROOT/bundler.gem" --force ${n < 206 ? '--no-rdoc --no-ri' : '--no-document'} >/dev/null 2>&1`);
+  if (r.before) L.push('cat > "$ROOT/rubygems-asof.mjs" <<\'ASOF\'', GEMS_ASOF, 'ASOF', `node "$ROOT/rubygems-asof.mjs" ${r.before} 8098 & ASOF_PID=$!; trap 'kill $ASOF_PID 2>/dev/null || true' EXIT`, 'for i in $(seq 1 40); do (exec 3<>/dev/tcp/127.0.0.1/8098) 2>/dev/null && break; sleep 0.25; done', "sed -i 's#https://rubygems.org#http://127.0.0.1:8098#' Gemfile");
+  L.push(`(export PATH="$ROOT/tools:$PATH" MAKEFLAGS=-j8; old bundle install --jobs 8 --retry 3 > "$ROOT/bundle.log" 2>&1) || { grep -nE "rror|cannot|not found|Could not" "$ROOT/bundle.log" | head -12 || true; tail -n 30 "$ROOT/bundle.log"; exit 1; }`, 'tail -n 2 "$ROOT/bundle.log"', ...(r.before ? ["sed -i 's#http://127.0.0.1:8098#https://rubygems.org#' Gemfile Gemfile.lock"] : []));
+  return L;
+}
