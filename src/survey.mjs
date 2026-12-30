@@ -41,3 +41,6 @@ const homeCalls = own.filter((f) => pages.includes(f) || (/\.(js|coffee)$/i.test
 // A socket address glued together from a host and a port only worked on the author's network.
 const socketCalls = own.filter((f) => /\.(js|coffee|html?)$/i.test(f) && front.test(f) || pages.includes(f)).slice(0, 400)
   .flatMap((f) => [...read(f, 400000).matchAll(/(['"])wss?:\/\/\1\s*\+\s*[\w.]+\s*\+\s*(['"]):\2\s*\+\s*[\w.]+/g)].map((m) => ({ file: f, text: m[0] }))).slice(0, 5);
+// Which Node the author ran, where they wrote it down.
+const dig = (re, ...names) => { for (const f of own.filter((x) => names.some((n) => n.test(x))).sort((a, b) => a.length - b.length)) { const m = re.exec(read(f, 20000)); if (m) return { version: m[1], from: f }; } return null; };
+const nodeHint = dig(/v?(\d+(?:\.\d+)*)/, /^\.(nvmrc|node-version)$/) || dig(/^FROM\s+(?:\S*\/)?node:(\d+(?:\.\d+)*)/mi, /(^|\/)Dockerfile[\w.-]*$/i) || dig(/node_js:\s*(?:\n\s*-\s*)?['"]?(\d+(?:\.\d+)*)/, /^\.travis\.yml$/);
