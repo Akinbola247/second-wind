@@ -37,3 +37,7 @@ test('a hostile page cannot send anything to an internal address', { skip }, asy
   const r = await run([{ open: '/cookies' }, { js }]);
   assert.equal(r.pass, true, r.error); assert.deepEqual(hits, []);
 });
+test('cookies, live sockets and event streams still work', { skip }, async () => {
+  const r = await run([{ open: '/' }, { js: "o.innerText==='hello'&&e.innerText==='tick'" }, { open: '/cookies' }, { see: 'a=1; b=2' }]);
+  assert.equal(r.pass, true, r.error);
+});
