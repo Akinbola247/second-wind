@@ -183,3 +183,17 @@ export function socketFix(s) {
   }));
 }
 
+/** A package deleted from npm often still has its source on GitHub. It must carry the same name and be older than the project; the commit is from the project's own time. */
+export async function sourceOf(name, date, fetchImpl = fetch) {
+  const get = async (u) => { const r = await fetchImpl(u, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'second-wind' }, signal: AbortSignal.timeout(12_000) }); return r.ok ? r.json() : null; };
+  try {
+    const found = (await get(`https://api.github.com/search/repositories?q=${encodeURIComponent(`${name.replace(/^@[^/]+\//, '')} in:name created:<${date} fork:false`)}&sort=stars&per_page=6`))?.items || [];
+    for (const repo of found) {
+      const p = await get(`https://raw.githubusercontent.com/${repo.full_name}/${repo.default_branch}/package.json`).catch(() => null); if (p?.name !== name) continue;
+      const [c] = await get(`https://api.github.com/repos/${repo.full_name}/commits?until=${date}T23:59:59Z&per_page=1`) || [];
+      if (c?.sha) return { repo: repo.full_name, spec: `${name}@github:${repo.full_name}#${c.sha}` };
+    }
+  } catch { /* the agent can still look for it */ }
+  return null;
+}
+
