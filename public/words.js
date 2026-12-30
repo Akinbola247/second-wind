@@ -176,6 +176,10 @@ const clue = (t) => {
       'Node builds its scripts',
       'It asked for therubyracer, a JavaScript engine inside Ruby that no longer compiles. Node does the same job.',
     ];
+  if ((m = /^It is a (.+?) project, so it starts the way its author started it: (.+)/.exec(t)))
+    return [`${m[1]}, started its own way`, `Its author ran it with "${m[2]}", so the rescue does too.`];
+  if (/^Package versions come from the repo itself/.test(t))
+    return ['Package versions as the project lists them', 'They are exact enough to install as they are.'];
   if ((m = /^Its pages are built with webpack, so (Node \S+)/.exec(t)))
     return [`${m[1]} as well`, 'Its pages are built with webpack.'];
   if ((m = /^It never wrote down its packages\. Its code loads (.+?), so/.exec(t)))
@@ -307,9 +311,11 @@ export function facts(j, events = j.story || []) {
 
 /** What passing the test shows, in one sentence. */
 export const meaning = (j) =>
-  j.proof?.grade !== 'strong'
-    ? `${j.proof?.meaning}.`
-    : `${(j.check?.steps || []).some((s) => /\{\{token\}\}/.test(s.text || '')) ? 'The word it typed was' : 'The name of the file it sent was'} made up for this test, and it came back ${(j.check?.steps || []).some((s) => s.as && s.as !== 'a') ? "on another person's screen" : 'after a reload'}.`;
+  j.proof?.grade === 'opens'
+    ? 'It opened and stayed up, but nothing on it was tried.'
+    : j.proof?.grade !== 'strong'
+      ? `${j.proof?.meaning}.`
+      : `${(j.check?.steps || []).some((s) => /\{\{token\}\}/.test(s.text || '')) ? 'The word it typed was' : 'The name of the file it sent was'} made up for this test, and it came back ${(j.check?.steps || []).some((s) => s.as && s.as !== 'a') ? "on another person's screen" : 'after a reload'}.`;
 
 /** One line on what the rescue did to the project's own files. */
 export function edits(p) {
