@@ -53,3 +53,8 @@ test('a recover.sh that belongs to the project is left alone', async () => {
   await go(hub); assert.equal(script(hub, 'helper/old', 'second-wind-recover.sh'), 'echo hi'); assert.equal(script(hub, 'helper/old'), '');
   assert.match(hub.db.pulls[0].body, /`second-wind-recover\.sh`/);
 });
+test('forking turned off, and your own archived repo, say what is wrong', async () => {
+  await assert.rejects(go(fakeGithub({ repos: { 'owner/old': { allow_forking: false } } })), /turned forking off/);
+  const own = fakeGithub({ me: 'owner', repos: { 'owner/old': { archived: true, parent: 'owner/old' } } });
+  await assert.rejects(go(own), /Unarchive it/);
+});
