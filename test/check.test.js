@@ -80,3 +80,8 @@ test('a picture can be sent, and is a real picture', { skip }, async () => {
   const r = await run([{ open: '/files' }, { upload: 'input[type=file]' }, { see: '{{token}}.png8' }, { reload: true }, { see: '{{token}}' }]);
   assert.equal(r.pass, true, r.error); assert.equal(r.grade, 'strong');
 });
+test('a wrong selector is answered with the ones the page has', { skip }, async () => {
+  const r = await run([{ open: '/forms' }, { click: '#nope' }, { see: 'x' }]); assert.equal(r.pass, false);
+  for (const x of ['nothing on /forms matches that selector. It has: ', '#in input[name="user[name]"]', '#up input[name="user[name]"]', 'input[value="Log in"]', 'button:has-text("Join")', 'a[href="/about"]']) assert.ok(r.error.includes(x), x + ' in ' + r.error);
+  assert.doesNotMatch(r.error, /name="x"/);
+});
