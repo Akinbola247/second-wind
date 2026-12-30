@@ -72,3 +72,10 @@ test('a harder check is asked for, and its failure is on record', async () => {
   const down = world({ checks: [signIn, hard, null], outcome: (c, u) => !u && c.name === 'Sign in' }); await down.run();
   assert.equal(down.job.status, 'revived'); assert.equal(down.job.check.name, 'Sign in'); assert.match(down.job.stretch, /Message survives.*did not pass/);
 });
+
+test('when the app is up and only the check is wrong at the end, there is room to correct it', async () => {
+  const tries = (last) => [...Array.from({ length: 10 }, (_, i) => ({ ...signIn, name: `Try ${i}` })), last, null], outcome = (c, untouched) => !untouched && c.name === 'Message survives';
+  const a = world({ checks: tries(hard), outcome, up: true }); await a.run(); assert.equal(a.job.status, 'revived');
+  const b = world({ checks: tries(hard), outcome }); await b.run(); assert.equal(b.job.status, 'beyond'); assert.equal(b.job.attempts, 10);
+  const c = world({ checks: [...Array.from({ length: 30 }, (_, i) => ({ ...signIn, name: `Try ${i}` }))], outcome, up: true }); await c.run(); assert.equal(c.job.attempts, 12);
+});
