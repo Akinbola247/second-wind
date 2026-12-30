@@ -43,3 +43,6 @@ export function readStart(pkg, { runs = [], entry } = {}) {
   return { start: main?.start || (entry ? `node ${entry}` : 'node app.js'), env: main?.env || {}, also: rest.slice(0, 3), before };
 }
 
+/** Settings every newcomer is told to copy into place. */
+export const sampleFix = (s) => (s.samples || []).map(({ from, to }) => ({ from: path.posix.relative(s.root || '.', from), to: path.posix.relative(s.root || '.', to) })).filter((x) => !x.from.startsWith('..')).map(({ from, to }) => ({ why: `Its instructions say to copy ${from} to ${path.posix.basename(to)}`, sh: `cp -n '${from}' '${to}'`, setup: true }));
+
