@@ -150,3 +150,34 @@ const alsoLines = (r, env) => r.also.flatMap((a, i) => [`[ -f "$ROOT/also${i}.pi
   `setsid bash -c ${q(`cd "$1" && export PATH="$PWD/node_modules/.bin:$PATH" && ${Object.entries({ ...env, ...a.env }).map(([k, v]) => `export ${k}=${q(v)} && `).join('')}${a.start}`)} _ ${inApp(a.dir)} >> "$HOME/app.log" 2>&1 < /dev/null &`, `echo $! > "$ROOT/also${i}.pid"`]);
 const runLines = (r, svc, env) => [...(r.php ? ['export ROOT'] : []), 'cd "$ROOT"', ...(svc.run.length ? ['bash "$ROOT/services.sh"', DB_ENV] : []), ...frontLines(r), ...alsoLines(r, env), `cd ${inApp(r.dir)}`, 'export PATH="$PWD/node_modules/.bin:$PATH"'];
 
+export function render(repo, recipe) {
+  const r = normalise(recipe), svc = serviceLines(r.services, r);
+  const L = ['#!/usr/bin/env bash',
+    `# recover.sh for ${repo.full} at ${repo.sha.slice(0, 10)}`,
+    '# Rebuilds the project on a blank 64-bit Linux machine with git, curl, node and npm. Then: bash ~/revived/run.sh',
+    '# Written by Second Wind. It runs old, unpatched software: keep it away from real data and secrets.',
+    'set -euo pipefail', 'ROOT="${ROOT:-$HOME/revived}"; mkdir -p "$ROOT"; cd "$ROOT"', '',
+    ...(r.python ? pythonRuntime(r) : []), ...(r.ruby ? rubyRuntime(r) : []), ...(r.php ? phpRuntime(r) : []),
+    ...(r.node ? [`echo "-- runtime: node ${r.node}"`, `curl -fsSL https://nodejs.org/dist/v${r.node}/node-v${r.node}-linux-x64.tar.gz | tar xz`] : []),
+    `OLDBIN="${[r.python && '$ROOT/py/bin', r.ruby && '$ROOT/ruby/bin:$ROOT/tools', r.php && '$ROOT/php-bin', r.node && `$ROOT/node-v${r.node}-linux-x64/bin`].filter(Boolean).join(':')}"`,
+    `# old CMD runs a command under the old runtime. Plain ${r.python ? 'python, ' : r.ruby ? 'ruby, ' : r.php ? 'php, ' : ''}node and npm stay modern.`,
+    'old() { PATH="$OLDBIN:$PATH" "$@"; }'];
+  if (svc.install.length) L.push('', ...svc.install, ...serviceFile(svc));
+  L.push(...hostLines(r.hosts), '', 'echo "-- source"', `git clone -q https://github.com/${repo.full}.git app`, 'cd app', `git checkout -q ${repo.sha}`);
+  if (r.dir !== '.') L.push(`cd ${q(r.dir)}`);
+  L.push('', `echo "-- packages${r.before ? ` as of ${r.before}` : ''}"`, ...(r.python ? pythonPackages(r) : r.ruby ? rubyPackages(r) : r.php ? [...phpPackages(r), ...routerLines] : installLines(r, r.dir)));
+  for (const d of r.installs) L.push('', `echo ${q(`-- packages in ${d}`)}`, `cd ${inApp(d)}`, ...installLines(r, d), `cd ${inApp(r.dir)}`);
+  if (r.bower) L.push('', 'echo "-- browser packages"', 'npx -y bower@1.8.14 install --allow-root --production --config.interactive=false');
+  if (!r.python && !r.ruby && !r.php) L.push(...stepLines, ...nativeLines(r));
+  if (r.fixes.length && svc.run.length) L.push('', DB_ENV, 'bash "$ROOT/services.sh"');
+  if (r.fixes.length && Object.keys(r.env).length) L.push('', ...Object.entries(r.env).map(([k, v]) => `export ${k}=${q(v)}`));
+  for (const f of r.fixes) L.push('', `echo ${q(`-- ${f.setup ? 'setup' : 'fix'}: ` + oneLine(f.why))}`, f.sh, `cd ${inApp(r.dir)}`);
+  L.push(...frontFile(r));
+  // The first line of run.sh bakes in paths; the quoted heredoc keeps every value exactly as written.
+  const env = { PORT: String(r.port), ...r.env };
+  L.push('', 'printf \'#!/usr/bin/env bash\\nROOT=%q\\nOLDBIN=%q\\n\' "$ROOT" "$OLDBIN" > "$ROOT/run.sh"',
+    'cat >> "$ROOT/run.sh" <<\'RUN\'', ...frontLines(r), 'export PATH="$OLDBIN:$PATH"', ...runLines({ ...r, front: [], home: false }, svc, r.env),
+    ...Object.entries(env).map(([k, v]) => `export ${k}=${q(v)}`), startLine(r.start), 'RUN', 'echo "-- built"');
+  return L.join('\n') + '\n';
+}
+
