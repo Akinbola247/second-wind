@@ -18,7 +18,7 @@ Coding agents can help, but they work on a machine full of leftovers and then te
 
 1. **Find yours.** Type your GitHub name. The agent goes through your public repos, picks out the web projects you haven't touched for six months, says what each was built with and what has probably broken it, and suggests where to start. Your name is remembered in your own browser only.
 2. **See one come back.** Press the *Watch* link on the home page. It wipes the machine and rebuilds a finished project from its script, usually in under a minute.
-3. **Revive one.** Press *Revive it* on your list, or paste any repo. A rescue takes about ten minutes, and its page shows each step as it happens. Come back to the same address later if you don't want to wait.
+3. **Revive one, or all of them.** Press *Revive it* on your list, or paste any repo. Or press *Bring them all back while I sleep*: the agent works through the list by itself, up to three a night, and the page has a report for you in the morning. A rescue takes about ten minutes, and its page shows each step as it happens. Come back to the same address later if you don't want to wait.
 4. **Keep the result.** You get a live link, every edit that was made, a comparison with the untouched code, and `recover.sh`, which rebuilds the project on any blank 64-bit Linux machine.
 
 The live site allows 3 new rescues a day for each visitor and 12 in all, for repos at least six months old. [Who can do what](#who-can-do-what) has the details.
@@ -40,6 +40,8 @@ The agent writes the check, so checks are graded by what they can prove:
 | strong | A one-off word was typed, and came back after a reload or on another user's screen |
 | works | Something was done in the page and the result was seen |
 | opens | The page only opened. The agent is asked for a better check, twice |
+
+A project can also end up in between. If its page opens again, the untouched copy's doesn't, and nobody has shown that anything on it works, the page says **opens again**. You get the link and the script, but it never counts as revived.
 
 The agent may repair, but not rewrite. A single fix is limited to 500 characters, and a passing attempt may add at most 12 lines to the project's own files. The page shows every edit. A fix can't write the text its check looks for, and text left sitting in an input box doesn't count. If a harder check was tried and failed, the page shows that too.
 
@@ -107,7 +109,7 @@ Some projects failed first and came back later. BrowserQuest, openbadges-backpac
 ## How it works
 
 ```
-        you                     sw-keeper (Sprite)                 sw-lab (Sprite)
+        you                     sw-keeper (Sprite)              sw-lab, sw-lab-2 (Sprites)
   ┌────────────┐   repo    ┌──────────────────────────┐  exec  ┌────────────────────────┐
   │  browser   │ ────────▶ │ agent, browser, web page │ ─────▶ │ blank before each try  │
   └────────────┘           │ holds no keys            │  wipe  │ old runtime, database  │
@@ -120,14 +122,19 @@ Some projects failed first and came back later. BrowserQuest, openbadges-backpac
 
 1. **Survey.** Plain code reads the project: when its code last changed, which language version its author wrote down, which packages it loads, which ports and databases it uses, and which files its pages ask for.
 2. **Inspection.** Plain code writes a first recipe and repairs faults that need no judgement. [What it knows](#what-plain-code-already-knows) is listed below. For many projects this recipe already opens the app.
-3. **Agent.** It has four tools: `look` (run a command on the lab), `trial` (test an idea on the machine as it stands), `attempt` (a full recipe plus a check) and `give_up`. An attempt wipes the lab, replays the recipe and runs the check. The agent gets the real error back and tries again, up to ten times.
-4. **Proof.** The control run on the untouched project, one more wipe, then `recover.sh` and the browser check.
+3. **First try, without AI.** If the untouched copy doesn't open, that first recipe is run from blank straight away. When it brings the page back, there is something to look at within a minute or two, even on a day when the free models have run out.
+4. **Agent.** Now it has to work, not just open. The agent has four tools: `look` (run a command on the lab), `trial` (test an idea on the machine as it stands), `attempt` (a full recipe plus a check) and `give_up`. An attempt wipes the lab, replays the recipe and runs the check. The agent gets the real error back and tries again, up to ten times.
+5. **Proof.** The control run on the untouched project, one more wipe, then `recover.sh` and the browser check.
+
+Every result page has a *What the agent did* section, with what it thought at each try and what it learned.
+
+There are two labs. Rescues use one, so bringing a finished project back never waits behind a ten-minute rescue, and two projects can be live at once.
 
 ### What plain code already knows
 
 | | Language versions | Packages | Also handled |
 | --- | --- | --- | --- |
-| **Node** | 0.10 to 24 | npm as it was on the day the code last changed, or the lock file (npm, yarn, pnpm) | C++ parts compiled for that Node, packages deleted from npm fetched from their source, missing `package.json`, files imported in the wrong letter case, unbuilt Sass and Less, several processes, and labels such as `react@next` read as they were that day |
+| **Node** | 0.10 to 24 | npm as it was on the day the code last changed, or the lock file (npm, yarn, pnpm) | C++ parts compiled for that Node, packages deleted from npm fetched from their source, missing `package.json`, files imported in the wrong letter case, unbuilt Sass and Less, several processes, React (Create React App), Next.js, Nuxt, Vue, Angular, Gatsby, webpack and Vite projects started with their own tools, and labels such as `react@next` read as they were that day |
 | **Python** | 2.7, 3.5 to 3.13 | PyPI as it was on that day | packages with C parts taken ready built, projects that never listed their packages, Django (`syncdb`, South and `migrate`), Flask, Bottle, web.py |
 | **Ruby** | 1.9.3 to 3.4 | `Gemfile.lock`, or RubyGems as it was on that day | gems withdrawn since, dead `git://` addresses, gems with C parts compiled with older rules, Rails from 3.0, Sinatra, apps without a Gemfile |
 | **PHP** | 5.4 to 8.4 | `composer.lock`, or Packagist as it was on that day | `mysql_connect` and `mcrypt`, `.htaccess` rewrite rules, Laravel from 3, CodeIgniter, plain PHP |
@@ -141,7 +148,7 @@ A small **front door** sits before the app when it needs one. It joins several p
 - **Wiping is cheap.** Restoring a checkpoint usually takes about two seconds, so every single attempt can start from blank.
 - **Unknown code stays contained.** Old packages run on a Sprite with no credentials, which can only reach package registries, source hosts and a few script CDNs ([lab-policy.json](scripts/lab-policy.json)).
 - **No keys anywhere.** The keeper reaches models and GitHub through Sprites connectors, and controls the lab through service grants limited to `exec`, `restore` and the app's port.
-- **It can sit there.** Both Sprites sleep when idle and wake on a visit, so a revived demo doesn't need a server running all month.
+- **It can sit there.** The Sprites sleep when idle and wake on a visit, so a revived demo doesn't need a server running all month. While there is work, the keeper holds itself awake, and a scheduled wake-up starts the night's work.
 
 ### Code map
 
@@ -154,6 +161,9 @@ A small **front door** sits before the app when it needs one. It joins several p
 | [src/recipe.js](src/recipe.js) | Validates a recipe and writes `recover.sh` |
 | [src/survey.mjs](src/survey.mjs), [src/forensics.js](src/forensics.js) | Reading the project, the first recipe for Node, and repairs that need no AI |
 | [src/python.js](src/python.js), [src/ruby.js](src/ruby.js), [src/php.js](src/php.js) | The same for the other languages: which version, which packages, how it starts |
+| [src/queue.js](src/queue.js), [src/store.js](src/store.js) | Which project is on which lab, and what survives a restart |
+| [src/night.js](src/night.js) | Works through a person's list while they are away |
+| [src/limits.js](src/limits.js), [src/pulls.js](src/pulls.js) | What visitors may do, and when a pull request goes out |
 | [src/services.js](src/services.js) | Databases of the right age |
 | [src/lab.js](src/lab.js) | Wiping and running things on the lab Sprite |
 | [src/model.js](src/model.js) | Races free models and moves on when one is busy |
@@ -169,9 +179,9 @@ You need a Fly.io account, `flyctl` 0.5.34 or later, Python 3, and an OpenRouter
 ACCESS_CODE=choose-something-long ./scripts/deploy.sh
 ```
 
-This creates two Sprites, the grants between them, the lab's network rules and a $10 monthly spend limit on each, then starts the page. It is safe to run again, and that has been tested; a first run on an empty account has not been tested from start to finish. On the very first run it stops after creating the Sprites if there is no connector yet; add one and rerun it.
+This creates three Sprites, the grants between them, the lab's network rules and a $10 monthly spend limit on each, then starts the page. It is safe to run again, and that has been tested; a first run on an empty account has not been tested from start to finish. On the very first run it stops after creating the Sprites if there is no connector yet; add one and rerun it.
 
-Settings, all optional: `ORG`, `KEEPER`, `LAB`, `FLY` (path to flyctl), `LAB_LIMIT`, `KEEPER_LIMIT`, `OPEN_RESCUES_A_DAY`, `PAID_USD_A_DAY`.
+Settings, all optional: `ORG`, `KEEPER`, `LABS` (one is enough), `FLY` (path to flyctl), `LAB_LIMIT`, `KEEPER_LIMIT`, `OPEN_RESCUES_A_DAY`, `PAID_USD_A_DAY`.
 
 ### Who can do what
 
@@ -185,12 +195,13 @@ Asking for a project that is already back leads to its page instead of a second 
 
 ### When the free models run out
 
-The free models share 1,000 calls a day, and a typical rescue takes about 16. When they are used up, rescues wait for the reset. To carry on instead, set `PAID_USD_A_DAY` to the most you want to spend: the paid versions of three of the models then take over until that is gone. It is 0 by default, so nothing is spent. The most a call could cost is set aside before it is made, so an answer that never arrives still counts towards the limit. This has been tested against a stand-in only, not with real money.
+The free models share 1,000 calls a day, and a typical rescue takes about 16. When they are used up, a project whose page can be brought back without AI is brought back anyway, one that still opens untouched is shown as it is, and the agent finishes the job by itself after the reset. Anything harder waits for that. To carry on instead, set `PAID_USD_A_DAY` to the most you want to spend: the paid versions of three of the models then take over until that is gone. It is 0 by default, so nothing is spent. The most a call could cost is set aside before it is made, so an answer that never arrives still counts towards the limit. This has been tested against a stand-in only, not with real money.
 
 ### API
 
 ```sh
 curl $URL/api/people/$NAME               # that person's old web projects
+curl -X POST $URL/api/people/$NAME/all   # bring them all back, a few a night
 curl -X POST $URL/api/jobs -H 'content-type: application/json' \
   -d '{"repo":"https://github.com/you/old-thing"}'   # {"id":"..."}
 curl $URL/api/jobs/$ID                   # progress and result
@@ -231,7 +242,7 @@ npm test                          # browser tests are skipped if Chromium is mis
 CHROME_CHANNEL=chrome npm test    # use the Chrome you already have
 ```
 
-The 116 tests cover finding a person's projects, recipe validation, grading, the check runner in a real browser, what a hostile page can reach, wiping, the wording of the page, pull requests, visitor limits, the spending cap, and the rules for what may count as revived, using a fake lab and a fake GitHub. The results above come from real runs on Sprites.
+The 128 tests cover finding a person's projects, recipe validation, grading, the check runner in a real browser, what a hostile page can reach, wiping, the wording of the page, pull requests, visitor limits, the queue, the nightly list, the spending cap, and the rules for what may count as revived, using a fake lab and a fake GitHub. The results above come from real runs on Sprites.
 
 ## Limits
 
@@ -239,11 +250,11 @@ The 116 tests cover finding a person's projects, recipe validation, grading, the
 - PHP written for 5.3 or older runs on 5.4, and Ruby 1.8 code on 1.9.3, so some of it needs repairs.
 - What it can prove depends on the project. An app that needs a sign-in with GitHub or Twitter opens, but nobody can sign in.
 - A project that depends on an outside service that has shut down will probably not come back.
-- One lab, so one job at a time and one live app at a time. Starting another project takes the previous one down until someone brings it back.
+- Two labs, so one rescue at a time and two live apps at a time. When both are taken, starting another project puts away the one that has been up longest, until someone brings it back.
 - A revived app is a demo, not something to run in production: its packages are as old as it is. What visitors type into it is lost at the next wipe.
 - After a quiet spell the platform can take about two minutes to wipe the lab, so the first replay of the day may be slow. The page says so when it happens.
 - The search reads up to 45 of a person's repos and lists up to eight. It looks at the front folder only, so a web app deep inside a larger repo can be missed.
-- It uses free models, which are often busy and share a daily allowance. When that is used up, new rescues wait in line until it returns at 00:01 UTC and then start by themselves, unless paid models are switched on. Rebuilding a revived project needs no model, so that always works.
+- It uses free models, which are often busy and share a daily allowance. When that is used up, the agent's part waits until it returns at 00:01 UTC and then starts by itself, unless paid models are switched on. Rebuilding a revived project needs no model, so that always works.
 
 ## Credits
 
