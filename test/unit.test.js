@@ -216,3 +216,9 @@ test('Django starts through manage.py and gets its tables the way its version di
   assert.equal(dj({ listed: ['Django', 'South'] }).fixes[0].sh, 'old python manage.py syncdb --noinput --migrate || { echo "its migrations run in the wrong order, so the tables are made from its models instead"; old python manage.py syncdb --noinput --all && old python manage.py migrate --fake; }'); assert.equal(dj({ date: '2018-01-01', migrations: true }).fixes[0].sh, 'old python manage.py migrate --noinput');
   assert.deepEqual(dj({}).requirements, ['requirements.txt']); assert.equal(dj({}).start, 'python manage.py runserver 0.0.0.0:8000 --noreload');
 });
+test('the kind of project follows the code that serves the pages', () => {
+  const py = { ...PY, framework: 'flask' };
+  assert.equal(kindOf({ py, pkg: { devDependencies: { gulp: '3' } } }), 'python'); assert.equal(kindOf({ py, pkg: { dependencies: { express: '4' } } }), 'node');
+  assert.equal(kindOf({ still: 'index.html', pkg: null }), 'static'); assert.equal(kindOf({ still: 'index.html', entry: 'app.js', serverRequired: ['http'] }), 'node');
+  assert.match(firstRecipe({ still: 'www/index.html', env: [], ports: [], lock: [] }, '2012-01-01').recipe.start, /^http-server 'www' /);
+});
