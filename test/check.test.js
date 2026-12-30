@@ -55,3 +55,8 @@ test('typing waits for the page to settle, as a person would', { skip }, async (
   const r = await run([{ open: '/late' }, { click: '#n' }, { fill: '#t', text: '{{token}}' }, { click: '#s' }, { see: '{{token}}' }]);
   assert.equal(r.pass, true, r.error);
 });
+test('the picture shows the app, even when the check ends on raw data', { skip }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-shot-')), size = async (name, steps) => { await runCheck({ name, steps }, base, { ...opts, shot: path.join(dir, name + '.png') }); return fs.readFileSync(path.join(dir, name + '.png')); };
+  const [app, both, raw] = await Promise.all([size('app', [{ open: '/draw' }, { see: '' }]), size('both', [{ open: '/draw' }, { open: '/raw.json' }, { see: '[' }]), size('raw', [{ open: '/raw.json' }, { see: '[' }])]);
+  assert.ok(both.equals(app)); assert.ok(!both.equals(raw));
+});
