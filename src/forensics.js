@@ -197,3 +197,41 @@ export async function sourceOf(name, date, fetchImpl = fetch) {
   return null;
 }
 
+/** Newest first. A trial version comes just before the release it leads up to. */
+const newer = (x, y) => { const [a, b] = [x, y].map((v) => /^(\d+)\.(\d+)\.(\d+)(?:-(.+))?/.exec(v) || [0, 0, 0, 0]); for (const i of [1, 2, 3]) if (+a[i] !== +b[i]) return b[i] - a[i]; return a[4] && b[4] ? b[4].localeCompare(a[4], 'en', { numeric: true }) : a[4] ? 1 : b[4] ? -1 : 0; };
+
+/**
+ * Some packages in the list did not exist yet, or had not reached the asked version, on the chosen day. npm knows when each version came out,
+ * so the day is moved to the first one that works, and versions that are gone for good are named.
+ */
+export async function dateCheck(recipe, pkg, fetchImpl = fetch, locked = {}) {
+  if (recipe.php) return { before: recipe.before, notes: [], add: [] };
+  if (recipe.ruby) return { before: recipe.before, add: [], ...(await gemCheck(locked, { fetchImpl })) };
+  if (recipe.python || !recipe.before || !pkg) return { before: recipe.before, notes: [], add: [] };
+  const list = Object.entries({ ...pkg.dependencies, ...(recipe.dropDev ? {} : pkg.devDependencies) }).filter(([n, v]) => typeof v === 'string' && /^(@[\w.-]+\/)?[\w.-]+$/.test(n) && !/[/:]/.test(v)).slice(0, 80), notes = [], gone = [], add = [];
+  const need = (await Promise.all(list.map(async ([name, spec]) => {
+    try {
+      const r = await fetchImpl(`https://registry.npmjs.org/${name.replace('/', '%2f')}`, { signal: AbortSignal.timeout(12_000) });
+      if (r.status === 404) { gone.push(name); return null; }
+      if (!r.ok) return null;
+      const { time = {}, versions = {} } = await r.json(), exact = /^\s*[=v]?(\d+\.\d+\.\d+[\w.+-]*)\s*$/.exec(spec)?.[1], all = Object.keys(versions).filter((v) => time[v]);
+      if (!all.length) { gone.push(name); return null; }
+      // npm once read ">0" as any version. Now it means 1.0 and up.
+      if (/^\s*>\s*0\s*$/.test(spec) && !all.some((v) => +v.split('.')[0] > 0 && time[v].slice(0, 10) <= recipe.before)) { add.push(`${name}@>0.0.0`); notes.push(`${name} is asked for as ">0", which npm now reads as 1.0 or later, so any version is allowed again`); }
+      // "next" and "beta" are labels that move. This is where one pointed on the day: the newest version there was, trial versions included.
+      if (/^(?!latest$|x$)[a-z][\w-]*$/i.test(spec.trim())) { const then = all.filter((v) => time[v] < recipe.before && !v.startsWith('0.0.0-')).sort(newer)[0]; if (then) { add.push(`${name}@${then}`); notes.push(`${name} is asked for as "${spec.trim()}", which meant ${then} at the time`); return null; } }
+      if (exact && !versions[exact]) { notes.push(`${name}@${exact} is no longer on npm`); return null; }
+      const low = /^\s*[~^]\s*v?(\d+)\.(\d+)(?:\.(\d+))?/.exec(spec), fits = exact ? [exact] : low ? all.filter((v) => { const [a, b, c] = v.split(/[.-]/).map(Number); return a === +low[1] && (b > +low[2] || (b === +low[2] && c >= +(low[3] || 0))) && (spec.trim()[0] === '^' && +low[1] > 0 || b === +low[2]); }) : all;
+      const first = (fits.length ? fits : all).map((v) => time[v].slice(0, 10)).sort()[0];
+      return first > recipe.before ? { name, first } : null;
+    } catch { return null; }
+  }))).filter(Boolean).sort((a, b) => a.first.localeCompare(b.first));
+  for (const name of gone.slice(0, 4)) {
+    const src = await sourceOf(name, recipe.before, fetchImpl);
+    if (src) { add.push(src.spec); notes.push(`${name} was deleted from npm, so it is taken from its source at github.com/${src.repo}`); } else notes.push(`${name} is no longer on npm`);
+  }
+  if (!need.length) return { before: recipe.before, notes, add };
+  const last = need.at(-1); notes.push(`${need.map((n) => n.name).join(', ')} ${need.length > 1 ? 'were' : 'was'} not on npm yet that day, so the packages are taken from ${last.first}`);
+  return { before: last.first, notes, add };
+}
+
