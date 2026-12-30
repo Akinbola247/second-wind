@@ -67,3 +67,9 @@ test('lookup reports missing and oversized repos in plain words', async () => {
   await assert.rejects(lookup('a/b', f(404, {})), /no public repo/);
   await assert.rejects(lookup('a/b', f(200, { size: 300_000 })), /over 200 MB/);
 });
+test('first recipe explains itself', () => {
+  const { recipe, why } = firstRecipe({ pkg: { dependencies: { mongoose: '~3.8' }, devDependencies: { grunt: '1' }, engines: { node: '>=0.10.0' } }, codeDate: '2014-03-09', entry: 'server.js', env: ['PORT'], ports: [3000], lock: [], bower: true, root: '.' }, '2020-01-01');
+  assert.deepEqual([recipe.node, recipe.before, recipe.services[0], recipe.port, recipe.dropDev, recipe.start], ['0.10.48', '2014-03-12', 'mongodb@2.6.12', 4000, true, 'node server.js']);
+  assert.ok(why.length >= 4);
+  assert.throws(() => firstRecipe({ pkg: null }, '2020-01-01'), /package.json/);
+});
