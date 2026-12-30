@@ -16,3 +16,10 @@ a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible,p
 .sr,.skip:not(:focus){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .skip:focus{position:absolute;z-index:9;top:8px;left:8px;padding:10px 16px;background:var(--ink);color:var(--paper)}
 .wait{padding:30vh 24px;text-align:center;font-size:19px}
+.wrap{max-width:1200px;margin:0 auto;padding:0 24px}
+.col{display:flex;flex-direction:column;gap:20px;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.lede{font-size:19px;max-width:33em}.small{font-size:15px}.strong{font-weight:600}
+.white{background:var(--paper)}.yellow{background:var(--alive)}.dark{background:var(--ink);color:var(--paper)}
+.band{padding-top:68px;padding-bottom:72px}
+
