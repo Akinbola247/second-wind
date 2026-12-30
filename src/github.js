@@ -20,10 +20,10 @@ export async function lookup(full, fetchImpl = fetch) {
     return r.json();
   };
   const repo = await get(`/repos/${full}`);
-  if (repo.private) throw new Error('Only public repos are supported');
+  if (repo.private) throw new Error('GitHub has no public repo at that address'); // the connected account may see private ones; a visitor must not learn of them
   if (repo.size > 200_000) throw new Error('That repo is over 200 MB, which is more than Second Wind will copy');
   const [head] = await get(`/repos/${full}/commits?per_page=1`);
-  return { full: repo.full_name, sha: head.sha, branch: repo.default_branch, date: head.commit.committer.date.slice(0, 10), about: repo.description || '', stars: repo.stargazers_count };
+  return { full: repo.full_name, sha: head.sha, branch: repo.default_branch, date: head.commit.committer.date.slice(0, 10), about: repo.description || '', stars: repo.stargazers_count, born: repo.created_at };
 }
 
 // The reasons are written by a model that has read a stranger's code: no pings, no issue links, no markup.
