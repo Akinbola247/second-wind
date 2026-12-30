@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.js';
+import { askClaude, mostClaude, Unavailable } from './claude.js';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rested = new Map(),
   misses = new Map(); // model -> when to try it again, and failures in a row. The list is in order of preference.
@@ -47,11 +48,20 @@ export const most = (body) =>
 
 export const usable = (m) => !!m && (m.tool_calls?.length > 0 || !!m.content?.trim());
 
+const isClaude = (model) => !!config.claudeGateway && model === config.claudeModel;
+
 async function ask(model, body, signal, fetchImpl, paid) {
-  const held = paid ? most(body) : 0;
+  const held = !paid ? 0 : isClaude(model) ? mostClaude(body) : most(body);
   if (paid) {
     if (spent() + held > cap()) throw gone;
     add(held);
+    if (isClaude(model)) {
+      try {
+        return await askClaude(model, body, { signal, fetchImpl, settle: (cost) => add(cost - held) });
+      } catch (e) {
+        throw e instanceof Unavailable ? gone : e;
+      }
+    }
     body = { ...body, provider: { max_price: config.paidPrice }, usage: { include: true } };
   }
   const res = await fetchImpl(config.gateway, {
@@ -138,7 +148,7 @@ async function pass(body, o) {
       gone = e;
     }
   }
-  return race(body, config.paidModels, { ...o, paid: true });
+  return race(body, config.claudeGateway ? [config.claudeModel] : config.paidModels, { ...o, paid: true });
 }
 
 export async function chat(

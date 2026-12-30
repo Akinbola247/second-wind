@@ -28,6 +28,10 @@ export const config = {
     ',',
   ),
   paidPrice: { prompt: 0.3, completion: 1.2 }, // the most to pay for a million tokens, enforced by OpenRouter
+  // With the Sprites Claude connector, Claude is the paid model instead. Dollars for a million tokens, up to 100,000 in the prompt and above.
+  claudeGateway: (env.CLAUDE_GATEWAY || '').replace(/\/+$/, ''),
+  claudeModel: env.CLAUDE_MODEL || 'claude-haiku-5-5',
+  claudePrice: { short: { prompt: 0.1, completion: 0.5 }, long: { prompt: 0.5, completion: 2.5 } },
   models: (
     env.MODELS ||
     'nvidia/nemotron-3.5-super-vl:free,nvidia/nemotron-3-ultra-550b-a55b:free,particle-ai/particle-1:free,recursive/flint-v1.1:free,nvidia/nemotron-3.5-lightning:free,z-ai/glm-5.3:free,prime-intellect/intellect-4:free'
