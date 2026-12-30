@@ -117,3 +117,8 @@ test('a project without package.json gets the packages its code loads', () => {
   assert.match(renderUntouched(repo, recipe), /npm install --no-audit --no-fund 'express' 'socket\.io'/);
   assert.throws(() => firstRecipe({ ...s, serverRequired: ['fs'] }, '2012-08-01'), /which packages/);
 });
+test('forgotten styles are built, and a failed build does not stop the rescue', () => {
+  const [f] = styleFix({ unbuilt: ['app/styles/main.scss'], bowerDir: 'app/bower_components' });
+  assert.match(f.sh, /sass@.*--load-path='app\/bower_components'.*'app\/styles\/main\.scss' 'app\/styles\/main\.css' \|\| echo/);
+  assert.match(styleFix({ unbuilt: ['a.less'] })[0].sh, /less@/); assert.deepEqual(styleFix({}), []);
+});
