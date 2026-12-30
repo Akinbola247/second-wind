@@ -79,3 +79,9 @@ test('when the app is up and only the check is wrong at the end, there is room t
   const b = world({ checks: tries(hard), outcome }); await b.run(); assert.equal(b.job.status, 'beyond'); assert.equal(b.job.attempts, 10);
   const c = world({ checks: [...Array.from({ length: 30 }, (_, i) => ({ ...signIn, name: `Try ${i}` }))], outcome, up: true }); await c.run(); assert.equal(c.job.attempts, 12);
 });
+test('a recipe that already failed is not run again, and a fix that went missing is named', async () => {
+  const w = world({ checks: [signIn, signIn, signIn, null], outcome: () => false, fixes: null, facts: { samples: [{ from: 'config.sample.js', to: 'config.js' }] } });
+  await w.run();
+  assert.equal(w.job.attempts, 1); assert.equal(w.seen.ran.length, 1);
+  assert.match(w.seen.told.at(-1), /exactly what already failed/); assert.match(w.seen.told.at(-1), /came without .*fixes/); assert.match(w.seen.told.at(-1), /config\.sample\.js/);
+});
