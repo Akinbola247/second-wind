@@ -23,3 +23,8 @@ test('both copies are told step by step, stopping where the untouched one failed
   assert.match(copies({ ...job, control: { why: 'It never answered a request' } }).left[0].text, /never showed a page/);
   assert.match(copies({ ...job, control: { why: 'step 1 {"open":"/"}: HTTP 500' } }).left[0].text, /Open the page: only an error came back \(HTTP 500\)/);
 });
+test('what it needed follows the final recipe, not the first guess', () => {
+  const f = Object.fromEntries(facts(job));
+  assert.match(f['Node 0.10.48'], /10 October 2012/); assert.match(f['Packages from 15 November 2012'], /13 October 2012, did not work/);
+  assert.ok(f['bson@0.2']); assert.match(f['One repair'], /a\.js\.$/); assert.equal(facts(job).filter(([t]) => /MongoDB/.test(t)).length, 1);
+});
