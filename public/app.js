@@ -18,7 +18,11 @@ const go = (id) => { location.hash = id; };
 const seconds = (n) => `${n} second${n === 1 ? '' : 's'}`;
 const shot = (j) => `/shots/${j.id}-alive.jpg?${encodeURIComponent(j.proof?.at || '')}`; // a new proof takes a new picture
 
-const bar = (home) => el('header', { class: 'bar wrap' }, el('a', { class: 'mark', href: '#', 'aria-label': 'Second Wind, home' }, el('span', {}, 'Second'), el('b', {}, 'Wind')),
+// Two blades, a first life in grey and a second in yellow, that make an S. They turn while the lab is working. Each letter of the name is a little wider than the last.
+const BLADE = 'M32 32 46 6C30 0 8 8 8 22c0 8 10 10 24 10z';
+const logo = () => [art('0 0 64 64', `<g stroke="#1b1c19" stroke-width="5" stroke-linejoin="round"><path fill="#b9bbb5" d="${BLADE}"/><path fill="#ffcf26" transform="rotate(180 32 32)" d="${BLADE}"/></g>`),
+  el('span', {}, [...'Second Wind'].map((c, i) => (c === ' ' ? ' ' : el('span', { style: `font-stretch:${50 + i * 10}%;font-weight:${700 + i * 20}` }, c))))];
+const bar = (home) => el('header', { class: 'bar wrap' }, el('a', { class: 'mark', href: '#', 'aria-label': 'Second Wind, home' }, logo()),
   el('nav', { 'aria-label': 'Page' }, home ? [el('a', { href: '#projects' }, 'Projects'), el('a', { href: '#proof', class: 'far' }, 'How it\'s proven')] : el('a', { href: '#' }, 'All projects')));
 
 async function bringBack(j, button) {
@@ -191,6 +195,7 @@ let live = null, lastScreen = '';
 async function load(id) { const j = await api(`/api/jobs/${id}`); jobs.set(id, j); return j; }
 function paint() {
   if (!state) return;
+  document.body.classList.toggle('busy', !!state.busy);
   const id = here(), j = id && jobs.get(id); let key, make, title = 'Second Wind: get your dead side project running again';
   if (id && !j) return;
   if (!id) { key = 'home' + JSON.stringify([state.jobs.map((x) => [x.id, x.status, x.live, x.proof?.seconds]), state.busy?.id]); make = home; if (view && lastScreen === 'home' && main.contains(document.activeElement) && document.activeElement.matches('input,button')) return; } // don't redraw under someone's hands
