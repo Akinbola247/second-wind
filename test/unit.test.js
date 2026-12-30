@@ -141,3 +141,8 @@ test('a recipe can describe a real project', () => {
   assert.equal(doorOf(normalise(r)), 8088); assert.equal(doorOf(normalise(base)), 4000);
   for (const bad of [{ databases: ['a;b'] }, { hosts: ['x y'] }, { installs: ['../x'] }, { native: ['a b'] }, { front: [{ path: 'x', port: 1 }] }, { also: ['a\nb'] }]) assert.throws(() => normalise({ ...base, ...bad }), JSON.stringify(bad));
 });
+test('the first recipe finds databases, schemas and build steps by itself', () => {
+  const { recipe } = firstRecipe({ pkg: { dependencies: { pg: '4', sqlite3: '3', redis: '2' }, scripts: { start: 'node app.js', build: 'webpack' }, devDependencies: { webpack: '1' } }, codeDate: '2016-08-09', entry: 'app.js', env: ['PORT'], ports: [], lock: ['yarn.lock'], bower: false, root: '.', databases: ['todo'], users: ['bob'], hosts: ['db'], packages: ['package.json', 'client/package.json'] }, '2020-01-01');
+  assert.deepEqual([recipe.services, recipe.databases, recipe.native, recipe.manager, recipe.installs, recipe.dropDev, recipe.before], [['redis', 'postgres@9.6.24'], ['todo'], ['sqlite3'], 'yarn', ['client'], false, null]);
+  assert.match(recipe.fixes.at(-1).sh, /old npm run build/);
+});
