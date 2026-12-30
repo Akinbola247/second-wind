@@ -32,3 +32,13 @@ const plain = (t) => String(t).replace(/[<>[\]`\r\n]+/g, ' ').replace(/\bhttps?:
 const NAMES = { node: 'Node', python: 'Python', ruby: 'Ruby', php: 'PHP', mysql: 'MySQL', mongodb: 'MongoDB', postgres: 'PostgreSQL', postgresql: 'PostgreSQL', redis: 'Redis', mariadb: 'MariaDB' };
 const runsOn = (r) => [...['php', 'ruby', 'python', 'node'].filter((k) => r[k]).map((k) => `${NAMES[k]} ${plain(r[k])}`), ...(r.services || []).map((x) => { const [n, v] = String(x).split('@'); return `${NAMES[n] || plain(n)}${v ? ` ${plain(v)}` : ''}`; })];
 
+export function prBody(job, file = 'recover.sh') {
+  const { check, proof, recipe, repo } = job, patch = (proof.patch || '').slice(0, 8000), fence = '`'.repeat(Math.max(3, ...(patch.match(/`+/g) || []).map((x) => x.length + 1)));
+  return [`This project no longer ran, so [Second Wind](${config.pageUrl ? `${config.pageUrl}/#${job.id}` : 'https://fly.io/sprites'}) worked out what it needs today. This adds one file, \`${file}\`, that rebuilds it from a blank Linux machine. None of your own files are changed.`, '',
+    `- **Checked in a real browser:** ${plain(check.name)}`, `- **Time to rebuild from nothing:** ${proof.seconds} seconds`, `- **Tested at commit:** ${repo.sha}`, '', '### What it runs on', '', ...runsOn(recipe).map((x) => `- ${x}`), '', '### How to try it', '', 'On a throwaway 64-bit Ubuntu machine with `git`, `curl` and Node:', '', '```sh', `bash ${file}`, 'bash ~/revived/run.sh', '```', '', `Then open http://localhost:${doorOf(recipe)}`, '', '### What was in the way', '',
+    ...(recipe.fixes.length ? recipe.fixes.map((f) => `- ${plain(f.why)}`) : ['- Only the runtime and package versions']), '',
+    ...(patch ? ['<details><summary>What the script changes in its own copy of the code</summary>', '', `${fence}diff`, patch, fence, '', '</details>', ''] : []),
+    `Read \`${file}\` before you run it. It installs old packages with known security holes, so use a throwaway machine.`, '',
+    'An AI agent found these fixes, and a person chose to send them. If you don\'t want this, close it and Second Wind won\'t open another one here.'].join('\n');
+}
+
