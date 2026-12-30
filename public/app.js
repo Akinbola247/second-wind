@@ -126,3 +126,9 @@ function rescue(j) {
   draw(j);
   return Object.assign([ground, el('section', { class: 'dark' }, stages), el('section', { class: 'white' }, body)], { draw });
 }
+function script(j) {
+  const box = el('pre', { class: 'script', tabindex: 0, 'aria-label': 'recover.sh' }, 'Loading recover.sh');
+  fetch(`/api/jobs/${j.id}/recover.sh`).then((r) => (r.ok ? r.text() : Promise.reject())).then((t) => { box.textContent = t; }, () => { box.textContent = 'recover.sh could not be loaded. Reload the page to try again.'; });
+  return box;
+}
+
