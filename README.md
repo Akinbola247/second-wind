@@ -159,15 +159,27 @@ ACCESS_CODE=choose-something-long ./scripts/deploy.sh
 
 This creates two Sprites, the grants between them, the lab's network rules and a $3 monthly spend limit on each, then starts the page. It is safe to run again, and that has been tested; a first run on an empty account has not been tested from start to finish. On the very first run it stops after creating the Sprites if there is no connector yet; add one and rerun it.
 
-Settings, all optional: `ORG`, `KEEPER`, `LAB`, `FLY` (path to flyctl), `LAB_LIMIT`, `KEEPER_LIMIT`.
+Settings, all optional: `ORG`, `KEEPER`, `LAB`, `FLY` (path to flyctl), `LAB_LIMIT`, `KEEPER_LIMIT`, `OPEN_RESCUES_A_DAY`, `PAID_USD_A_DAY`.
 
-Anyone can replay a revived project, because that only runs a proven script. Adding a project needs the access code.
+### Who can do what
+
+| | Without a code | With the access code |
+| --- | --- | --- |
+| Replay a revived project | Yes | Yes |
+| Start a rescue | 3 a day each, 12 a day in all, for repos at least six months old | No daily limit |
+| Send a pull request | No | Yes, 10 a day |
+
+Asking for a project that is already back leads to its page instead of a second rescue. The code is kept on the server and never sent to the page. Pull requests need it because they go out under the connected GitHub account.
+
+### When the free models run out
+
+The free models share 1,000 calls a day, and a typical rescue takes about 16. When they are used up, rescues wait for the reset. To carry on instead, set `PAID_USD_A_DAY` to the most you want to spend: the paid versions of three of the models then take over until that is gone. It is 0 by default, so nothing is spent. The most a call could cost is set aside before it is made, so an answer that never arrives still counts towards the limit. This has been tested against a stand-in only, not with real money.
 
 ### API
 
 ```sh
 curl -X POST $URL/api/jobs -H 'content-type: application/json' \
-  -d '{"repo":"https://github.com/you/old-thing","code":"..."}'   # {"id":"..."}
+  -d '{"repo":"https://github.com/you/old-thing"}'   # {"id":"..."}
 curl $URL/api/jobs/$ID                   # progress and result
 curl $URL/api/jobs/$ID/recover.sh        # the script
 curl -X POST $URL/api/jobs/$ID/replay    # rebuild it from blank and check it again
@@ -189,7 +201,7 @@ With a GitHub connector on the keeper, a revived project's page can offer `recov
 - It adds one file and changes none of theirs. The branch starts at the exact commit that was tested.
 - The description says that an AI agent found the fixes. Text written by the model is cleaned first, so it can't mention people, link to issues or add links.
 
-Add `"pr":true` when submitting a project to have the agent send it. `POST /api/jobs/$ID/pr` with `{"code":"..."}` sends one by hand, and `GET /api/jobs/$ID` shows how it is going under `pr`. The first real one is [milon/laravel-todo#4](https://github.com/milon/laravel-todo/pull/4), sent through a fork on 30 December 2026. The other cases have been tested against a stand-in for GitHub only.
+Add `"pr":true` and `"code":"..."` when submitting a project to have the agent send it. `POST /api/jobs/$ID/pr` with `{"code":"..."}` sends one by hand, and `GET /api/jobs/$ID` shows how it is going under `pr`. The first real one is [milon/laravel-todo#4](https://github.com/milon/laravel-todo/pull/4), sent through a fork on 30 December 2026. The other cases have been tested against a stand-in for GitHub only.
 
 `public_repo` is the only GitHub permission it needs. Let only `sw-keeper` use the connector.
 
@@ -205,7 +217,7 @@ npm test                          # browser tests are skipped if Chromium is mis
 CHROME_CHANNEL=chrome npm test    # use the Chrome you already have
 ```
 
-The 109 tests cover recipe validation, grading, the check runner in a real browser, what a hostile page can reach, wiping, the wording of the page, pull requests, and the rules for what may count as revived, using a fake lab and a fake GitHub. The results above come from real runs on Sprites.
+The 113 tests cover recipe validation, grading, the check runner in a real browser, what a hostile page can reach, wiping, the wording of the page, pull requests, visitor limits, the spending cap, and the rules for what may count as revived, using a fake lab and a fake GitHub. The results above come from real runs on Sprites.
 
 ## Limits
 
@@ -216,7 +228,7 @@ The 109 tests cover recipe validation, grading, the check runner in a real brows
 - One lab, so one job at a time and one live app at a time. Starting another project takes the previous one down until someone brings it back.
 - A revived app is a demo, not something to run in production: its packages are as old as it is. What visitors type into it is lost at the next wipe.
 - After a quiet spell the platform can take about two minutes to wipe the lab, so the first replay of the day may be slow. The page says so when it happens.
-- It uses free models, which are often busy and share a daily allowance. When that is used up, new rescues wait in line until it returns at 00:01 UTC and then start by themselves. Rebuilding a revived project needs no model, so that always works.
+- It uses free models, which are often busy and share a daily allowance. When that is used up, new rescues wait in line until it returns at 00:01 UTC and then start by themselves, unless paid models are switched on. Rebuilding a revived project needs no model, so that always works.
 
 ## Credits
 
