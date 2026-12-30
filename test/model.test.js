@@ -49,6 +49,21 @@ test('with a cap, paid models take over, at a limited price, and stop before the
   assert.equal(w.asked.filter((b) => b.model.endsWith(':free')).length, 1);
   assert.deepEqual(w.asked[1].provider, { max_price: config.paidPrice });
 });
+test('without credit, or after the last day, a rescue waits for the free models', async () => {
+  config.paidCap = 1;
+  const before = spent(),
+    broke = world(async () => ({
+      status: 403,
+      json: async () => ({ error: { code: 403, message: 'credits are exhausted', metadata: { reason: 'credits_exhausted' } } }),
+    }));
+  await assert.rejects(go(broke), NoAllowance);
+  assert.ok(Math.abs(spent() - before) < 1e-9);
+  config.paidUntil = '2020-01-01';
+  const late = world(answer(0.01));
+  await assert.rejects(go(late), NoAllowance);
+  assert.ok(late.asked.every((b) => b.model.endsWith(':free')));
+  config.paidUntil = '';
+});
 test('a call that never answers still counts, a refused one does not, and a new day starts at zero', async () => {
   const f = path.join(config.dataDir, 'spend.json');
   fs.writeFileSync(f, JSON.stringify({ day: '2020-01-01', usd: 9 }));
