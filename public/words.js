@@ -143,3 +143,6 @@ export function tries(events) {
   return out.reverse();
 }
 
+/** For a rescue that failed: how far it got at its best. */
+export const closest = (events) => tries(events).find((t) => !/^(The build stopped|It built but|Rebuilding)/.test(t.learned))?.learned;
+
