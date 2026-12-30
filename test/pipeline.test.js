@@ -13,11 +13,11 @@ const hard = { name: 'Message survives', steps: [{ open: '/' }, { fill: '#n', te
 const looks = { name: 'Opens', steps: [{ open: '/' }, { see: 'Welcome' }] };
 
 /** `outcome(check, untouched)` says how the browser check goes; `crashes` is how often the app died meanwhile. */
-function world({ outcome, checks, crashes = 0, fixes = [], added = 0, bare = false, facts = {}, up = false }) {
-  const seen = { wipes: 0, ran: [], events: [], told: [] }; let untouched = false, i = 0;
+function world({ outcome, checks, crashes = 0, fixes = [], added = 0, bare = false, facts = {}, up = false, stops = [] }) {
+  const seen = { wipes: 0, ran: [], events: [], told: [] }; let untouched = false, i = 0, built = 0;
   const lab = {
     wipe: async () => { seen.wipes++; }, putFile: async (f) => { if (/found\.sh|recover\.sh/.test(f)) untouched = f.includes('found'); },
-    exec: async (c) => ({ status: 0, stdout: c.includes('--numstat') ? `${added}\t0\tapp.js` : c.includes('survey.mjs') ? JSON.stringify({ ...survey, ...facts }) : '', stderr: '' }),
+    exec: async (c) => ({ status: c.includes('recover.sh') && stops.includes(++built) ? 1 : 0, stdout: c.includes('--numstat') ? `${added}\t0\tapp.js` : c.includes('survey.mjs') ? JSON.stringify({ ...survey, ...facts }) : '', stderr: '' }),
     serve: async () => ({ up: true, code: 200, log: '' }), starts: async () => 1 + (untouched ? 0 : crashes), appLog: async () => '', secureScripts: async () => [],
     runCheck: async (check) => { seen.ran.push([check.name, untouched]); const pass = outcome(check, untouched); return { pass, grade: check === undefined ? 'opens' : check.name === 'Message survives' ? 'strong' : check.name === 'Opens' ? 'opens' : 'works', steps: [], broken: [], page: up && { at: '/', usable: ['a'], text: 'hi' }, bare: bare && seen.ran.length < 2 ? ['/main.css'] : [], error: pass ? undefined : 'step failed' }; },
   };
@@ -44,6 +44,11 @@ test('an app that crashes and restarts during the check has failed', async () =>
 test('passing once is not enough when the replay fails', async () => {
   let n = 0; const w = world({ checks: [hard], outcome: (c, u) => !u && n++ === 0 }); await w.run();
   assert.equal(w.job.status, 'beyond'); assert.match(w.job.reason, /not when replayed/);
+});
+test('a build that stops during the replay is tried once more from blank, and only once', async () => {
+  const outcome = (c, untouched) => !untouched;
+  const a = world({ checks: [hard], outcome, stops: [2] }); await a.run(); assert.equal(a.job.status, 'revived'); assert.equal(a.seen.wipes, 6);
+  const b = world({ checks: [hard], outcome, stops: [2, 3] }); await b.run(); assert.equal(b.job.status, 'beyond'); assert.match(b.job.reason, /not when replayed/);
 });
 test('a check that only opens the page is sent back', async () => {
   const w = world({ checks: [looks, hard], outcome: (c, u) => !u }); await w.run();

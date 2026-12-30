@@ -200,10 +200,13 @@ export async function runControl(job, say, { lab = labReal } = {}) {
 /** Wipe, replay the saved script, check. No model is involved, so anyone may trigger it. */
 export async function prove(job, say, { lab = labReal } = {}) {
   say('phase', 'Wiping the machine and replaying recover.sh', { phase: 'proof' });
-  const r = await replay({ lab, say }, job.repo, job.recipe, job.check, { shot: shotPath(`${job.id}-alive.jpg`) });
+  const once = () => replay({ lab, say }, job.repo, job.recipe, job.check, { shot: shotPath(`${job.id}-alive.jpg`) });
+  let r = await once();
+  // The script fetches hundreds of files from other people's servers, and now and then one doesn't answer. Only that gets a second try, from blank again.
+  if (!r.ok && r.stage === 'build') { say('step', 'The build stopped. Wiping the machine and trying once more'); r = await once(); }
   if (!r.ok) {
     if (job.status !== 'revived') { job.status = 'beyond'; job.reason = 'It worked once but not when replayed, so it does not count'; }
-    say('done', `The replay failed. ${r.stage === 'check' ? r.check.error : tail(r.log, 300)}`, { phase: 'done', ok: false });
+    say('done', `The replay failed. ${r.stage === 'check' ? r.check.error : tail(r.log.split('\n').filter((l) => l.trim() && !/^npm (notice|error A complete log)/.test(l)).join('\n'), 300)}`, { phase: 'done', ok: false });
     return job;
   }
   const diff = await lab.exec('cd ~/revived/app && git -c core.fileMode=false status --porcelain -- . ":(exclude)package.json" ":(exclude)package-lock.json" | grep -v -E "node_modules|bower_components|\\.pyc$|__pycache__" | head -40');

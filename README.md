@@ -34,7 +34,7 @@ The agent may repair, but not rewrite. A single fix is limited to 500 characters
 
 ## Results
 
-Every row is a real run on Sprites, recorded at the live link with its script and its edits. *Attempts* and *Rescue took* are from the run that succeeded; *Rebuild takes* is `recover.sh` on a blank machine, with no AI.
+Every row is a real run on Sprites, recorded at the live link with its script and its edits. *Attempts* and *Rescue took* are from the run that succeeded; *Rebuild takes* is `recover.sh` on a blank machine, with no AI. If a rebuild stops halfway, usually because a download failed, it is tried once more from blank.
 
 **37 of 44 projects revived.** Many of them were used to build and improve Second Wind, so the fairer number is this one: of the 25 projects it had never seen, 16 came back on their first run.
 
@@ -205,7 +205,7 @@ npm test                          # browser tests are skipped if Chromium is mis
 CHROME_CHANNEL=chrome npm test    # use the Chrome you already have
 ```
 
-The 108 tests cover recipe validation, grading, the check runner in a real browser, what a hostile page can reach, wiping, the wording of the page, pull requests, and the rules for what may count as revived, using a fake lab and a fake GitHub. The results above come from real runs on Sprites.
+The 109 tests cover recipe validation, grading, the check runner in a real browser, what a hostile page can reach, wiping, the wording of the page, pull requests, and the rules for what may count as revived, using a fake lab and a fake GitHub. The results above come from real runs on Sprites.
 
 ## Limits
 
