@@ -90,3 +90,51 @@ const send = (res, code, body, type = 'application/json') => {
 const readBody = (req) => new Promise((ok, no) => { let b = ''; req.on('data', (d) => { b += d; if (b.length > 10_000) { no(new Error('too large')); req.destroy(); } }); req.on('end', () => { try { ok(JSON.parse(b || '{}')); } catch { no(new Error('bad JSON')); } }); });
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
 
+export const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x'), p = url.pathname, ip = req.headers['fly-client-ip'] || req.socket.remoteAddress;
+  try {
+    let m;
+    if (!current && queue.length) pump(); // the clock stops while this Sprite sleeps, so a visit also gets things going
+    if (p === '/api/state') return send(res, 200, { now: Date.now(), busy: current && { id: current.job.id, repo: current.job.repo.full, kind: current.kind }, canPr: !!config.githubGateway, waiting: ahead(), live, jobs: [...jobs.values()].sort((a, b) => b.at.localeCompare(a.at)).map(card) });
+    if (req.method === 'POST' && p === '/api/jobs') {
+      if (limited(ip, 12, 60_000)) return send(res, 429, { error: 'Too many tries. Wait a minute.' });
+      const b = await readBody(req);
+      if (!allowed(b.code)) return send(res, 403, { error: b.code ? 'That access code didn\'t work. You can still bring back any project below without one.' : 'New projects need the access code. Anyone can bring back the ones below.' });
+      if (ahead() >= 3 || queue.length >= 8) return send(res, 429, { error: 'The queue is full. Try again in a few minutes.' });
+      let repo; try { repo = await lookup(parseRepo(b.repo)); } catch (e) { return send(res, 400, { error: e.message }); }
+      const job = { id: randomBytes(5).toString('hex'), at: new Date().toISOString(), repo, status: 'queued', ...(b.pr === true && config.githubGateway && { sendPr: true }) };
+      jobs.set(job.id, job); save(job); queue.push({ job, kind: 'rescue' }); pump();
+      return send(res, 202, { id: job.id });
+    }
+    if ((m = /^\/api\/jobs\/([a-f0-9]{10})(\/[a-z.]+)?$/.exec(p))) {
+      const j = jobs.get(m[1]);
+      if (!j) return send(res, 404, { error: 'No such project' });
+      if (!m[2]) return send(res, 200, full(j));
+      if (m[2] === '/recover.sh' && j.script) return send(res, 200, j.script, 'text/plain; charset=utf-8');
+      if (req.method === 'POST' && m[2] === '/replay') {
+        if (j.status !== 'revived') return send(res, 409, { error: 'Only revived projects can be replayed' });
+        if (current?.job === j || queue.some((q) => q.job === j)) return send(res, 202, { id: j.id });
+        if (limited(ip + ':r', 20, 600_000) || ahead() >= 3) return send(res, 429, { error: 'The machine is busy. Try again in a few minutes.' });
+        queue.push({ job: j, kind: 'replay' }); pump();
+        return send(res, 202, { id: j.id });
+      }
+      if (req.method === 'POST' && m[2] === '/pr') {
+        const b = await readBody(req);
+        if (limited(ip, 12, 60_000) || !allowed(b.code)) return send(res, 403, { error: 'Opening a pull request needs the access code' });
+        if (j.status !== 'revived') return send(res, 409, { error: 'Nothing proven to send yet' });
+        if (!config.githubGateway) return send(res, 409, { error: 'GitHub is not connected yet' });
+        const no = sendPull(j);
+        return no ? send(res, 429, { error: no }) : send(res, 202, { pr: j.pr });
+      }
+      return send(res, 404, { error: 'Not found' });
+    }
+    if ((m = /^\/shots\/([a-f0-9]{10}-(?:found|alive))\.jpg$/.exec(p))) {
+      const f = ['.jpg', '.png'].map((x) => path.join(config.dataDir, 'shots', m[1] + x)).find((x) => fs.existsSync(x)); // older rescues saved PNG
+      return f ? send(res, 200, fs.readFileSync(f), TYPES[path.extname(f)]) : send(res, 404, { error: 'No picture' });
+    }
+    const f = path.normalize(path.join(pub, p === '/' ? 'index.html' : p));
+    if (f.startsWith(pub) && fs.existsSync(f) && fs.statSync(f).isFile()) return send(res, 200, fs.readFileSync(f), TYPES[path.extname(f)] || 'application/octet-stream');
+    return send(res, 404, { error: 'Not found' });
+  } catch (e) { if (!res.headersSent) send(res, 400, { error: e.message }); }
+});
+if (process.argv[1] === new URL(import.meta.url).pathname) server.listen(config.port, '0.0.0.0', () => console.log(`Second Wind on ${config.port}`));
