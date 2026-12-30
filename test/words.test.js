@@ -28,3 +28,8 @@ test('what it needed follows the final recipe, not the first guess', () => {
   assert.match(f['Node 0.10.48'], /10 October 2012/); assert.match(f['Packages from 15 November 2012'], /13 October 2012, did not work/);
   assert.ok(f['bson@0.2']); assert.match(f['One repair'], /a\.js\.$/); assert.equal(facts(job).filter(([t]) => /MongoDB/.test(t)).length, 1);
 });
+test('edits separate added files from changed ones', () => {
+  assert.equal(edits({ changed: [] }), 'None of its own files were changed.');
+  assert.equal(edits({ changed: ['?? a.css'] }), 'One file was added. None of its own were changed.');
+  assert.equal(edits({ changed: ['M v.jade', '?? a.css', '?? b.css'] }), 'One file was changed and two added.');
+});
