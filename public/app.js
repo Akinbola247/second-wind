@@ -65,3 +65,6 @@ function compare(j) {
     el('input', { type: 'range', min: 0, max: 100, value: 42, 'aria-label': 'Compare the crashed project with the revived one', oninput: (e) => box.style.setProperty('--at', e.target.value + '%') }));
   return el('div', { class: 'col', style: 'gap:12px' }, box, el('p', { class: 'small' }, `${short(j.repo.full)}, last touched in ${j.codeDate.slice(0, 4)}. Both sides are real. Drag to compare.`));
 }
+const card = (j) => el('a', { class: 'card', href: '#' + j.id }, el('span', { class: 'pic' }, el('img', { src: shot(j), alt: '', loading: 'lazy' })), el('span', { class: 'a' }, el('strong', {}, short(j.repo.full)), el('span', {}, j.codeDate?.slice(0, 4))),
+  el('span', { class: 'b' }, el('span', {}, `Test: ${token(j.check?.name)}`), el('span', { class: `pill ${j.live ? 'on' : ''}` }, j.live ? 'Live now' : `Back in ${j.proof?.seconds}s`)));
+
