@@ -26,3 +26,6 @@ export async function lookup(full, fetchImpl = fetch) {
   return { full: repo.full_name, sha: head.sha, branch: repo.default_branch, date: head.commit.committer.date.slice(0, 10), about: repo.description || '', stars: repo.stargazers_count };
 }
 
+// The reasons are written by a model that has read a stranger's code: no pings, no issue links, no markup.
+const plain = (t) => String(t).replace(/[<>[\]`\r\n]+/g, ' ').replace(/\bhttps?:\/\//gi, '').replace(/([@#])(?=\w)/g, '$1\u200b').replace(/\s+/g, ' ').trim().slice(0, 300);
+
