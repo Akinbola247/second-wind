@@ -356,3 +356,10 @@ test('a Laravel project is set up the way its version did it', () => {
   assert.match(firstPhp({ php: { ...p, laravel: '3', samples: [], databases: ['blog'], composer: false } }, '2012-05-01').recipe.fixes[0].sh, /migrate:install/);
 });
 test('code without a page to open is named as such', () => { assert.throws(() => firstRecipe({ pkg: null, php: { web: false }, env: [], ports: [] }, '2015-01-01'), /no page to open/); });
+test('Packagist answers as it was on a day', async () => {
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sw-pack-')), 'a.mjs'), d = { packages: { 'a/b': [{ version: '2.0', time: '2020-01-01T0', dist: { url: 'https://api.github.com/repos/a/b/zipball/abc' }, require: { php: '8' } }, { version: '1.0', time: '2012-01-01T0' }] }, minified: 'composer/2.0' };
+  fs.writeFileSync(f, `globalThis.fetch = async () => ({ ok: true, json: async () => (${JSON.stringify(d)}) });\n${PACKAGES_ASOF.replace("import http from 'node:http';", "const http = (await import('node:http')).default;")}`);
+  const c = spawn('node', [f, '2015-01-01', '45141'], { stdio: 'ignore' }); let got;
+  try { for (let i = 0; i < 40 && !got; i++) { try { got = await new Promise((ok, no) => http.get('http://127.0.0.1:45141/p2/a/b.json', (r) => { let b = ''; r.on('data', (x) => (b += x)); r.on('end', () => ok(b)); }).on('error', no)); } catch { await new Promise((ok) => setTimeout(ok, 100)); } } } finally { c.kill(); }
+  const l = JSON.parse(got).packages['a/b']; assert.equal(l.length, 1); assert.deepEqual([l[0].version, l[0].require.php, l[0].dist.url], ['1.0', '8', 'https://codeload.github.com/a/b/legacy.zip/abc']);
+});
