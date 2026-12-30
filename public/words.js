@@ -108,3 +108,6 @@ export function facts(j, events = j.story || []) {
   return out;
 }
 
+/** What passing the test shows, in one sentence. */
+export const meaning = (j) => j.proof?.grade !== 'strong' ? `${j.proof?.meaning}.` : `${(j.check?.steps || []).some((s) => /\{\{token\}\}/.test(s.text || '')) ? 'The word it typed was' : 'The name of the file it sent was'} made up for this test, and it came back ${(j.check?.steps || []).some((s) => s.as && s.as !== 'a') ? 'on another person\'s screen' : 'after a reload'}.`;
+
