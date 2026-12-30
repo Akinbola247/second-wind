@@ -22,8 +22,8 @@ done
 s grants get -o "$ORG" sw-live --service app >/dev/null 2>&1 || s grants create -o "$ORG" sw-live --service app --source-label sprite_public_internet --target-label sw-lab --description "Second Wind: public link to the revived app" >/dev/null
 echo "== What the lab may reach"
 s network-policy set -o "$ORG" -s "$LAB" --yes -f scripts/lab-policy.json >/dev/null
-s spend-limit set -o "$ORG" "$LAB" "${LAB_LIMIT:-3}" >/dev/null || echo "   (no spend limit set)"
-s spend-limit set -o "$ORG" "$KEEPER" "${KEEPER_LIMIT:-3}" >/dev/null || echo "   (no spend limit set)"
+s spend-limit set -o "$ORG" "$LAB" "${LAB_LIMIT:-10}" >/dev/null || echo "   (no spend limit set)"
+s spend-limit set -o "$ORG" "$KEEPER" "${KEEPER_LIMIT:-10}" >/dev/null || echo "   (no spend limit set)"
 BLANK_CHECKPOINT="${BLANK_CHECKPOINT:-v1}"
 
 echo "== Model connector"
