@@ -42,3 +42,20 @@ for c in d.get("connections",[]):
     if c.get("provider")=="github": print(c.get("gateway_base_url","").rstrip("/")); break' || true)
 echo "   models: ${CONN%/}/v1   github: ${GH:-not connected (pull requests stay off)}"
 
+echo "== Code"
+T=$(mktemp -d); COPYFILE_DISABLE=1 tar -czf "$T/sw.tgz" package.json package-lock.json src public
+s file push -o "$ORG" -s "$KEEPER" "$T/sw.tgz" /tmp/sw.tgz >/dev/null; rm -rf "$T"
+LIVE=$(s exec -o "$ORG" -s "$LAB" -- sprite-env info 2>/dev/null | python3 -c '
+import re,sys
+m=re.search(r"https://http--[a-z0-9-]+\.sprites\.app",sys.stdin.read()); print(m.group(0).replace("https://http--","https://app--") if m else "")' || true)
+PAGE=$(s url -o "$ORG" -s "$KEEPER" 2>/dev/null | grep -oE 'https://[^ ]+' | head -1 || true)
+CODE_LINE=""; [ -n "${ACCESS_CODE:-}" ] && CODE_LINE="export ACCESS_CODE='$ACCESS_CODE'"
+s exec -o "$ORG" -s "$KEEPER" -- bash -lc "set -e; mkdir -p ~/second-wind ~/sw-data; cd ~/second-wind; rm -rf src public; tar xzf /tmp/sw.tgz 2>/dev/null
+npm install --no-audit --no-fund --silent; ls ~/.cache/ms-playwright 2>/dev/null | grep -q chromium || npx playwright install --with-deps chromium >/dev/null 2>&1
+OLD=\$(grep '^export ACCESS_CODE' ~/sw.env 2>/dev/null || true)
+{ echo \"export PORT=8080 DATA_DIR=\$HOME/sw-data LAB_SPRITE=$LAB BLANK_CHECKPOINT=$BLANK_CHECKPOINT MODEL_GATEWAY='${CONN%/}/v1/chat/completions' GITHUB_GATEWAY='$GH' PAGE_URL='$PAGE' LIVE_URL='$LIVE'\"; echo \"${CODE_LINE}\"; [ -z \"${CODE_LINE}\" ] && echo \"\$OLD\"; true; } > ~/sw.env; chmod 600 ~/sw.env
+printf '#!/bin/bash\n. ~/sw.env; cd ~/second-wind; exec node src/server.js\n' > ~/sw-start.sh
+sprite-env services delete http >/dev/null 2>&1 || true
+sprite-env services create http --cmd bash --args \$HOME/sw-start.sh --http-port 8080 >/dev/null"
+s config update -o "$ORG" "$KEEPER" --url-auth public >/dev/null
+echo "== Ready: $(s url -o "$ORG" -s "$KEEPER" 2>/dev/null | grep -oE 'https://[^ ]+' | head -1)"
